@@ -355,6 +355,7 @@ Anthropic's [biomolecular inference optimization kits](https://github.com/anthro
 - [x] `TimeSeriesRequest.text` + `history_end`: natural-language steering, translated per deployment by a Bedrock model (`translator_model_id`, `[chronos-text]` extra).
 - [x] `ModelBackend.validate_request()`: requests a deployment cannot serve get a 422 instead of failing their whole batch.
 - [x] Breaking: `[time-series]` and `[moirai]` can no longer be installed together (numpy 2 vs uni2ts' numpy 1.26 pin).
+- [x] 0.14.1: TimesFM backend ported to `timesfm>=3.0` (TimesFM 2.5 default, TimesFM 3.0 supported). Fixes `load()` failing on a plain pip install; breaking: the `backend=` argument and the 1.0 checkpoints are gone.
 
 ---
 
