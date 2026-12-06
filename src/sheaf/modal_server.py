@@ -332,6 +332,11 @@ def _build_asgi_app(specs: list[ModelSpec], *, load_backends: bool = True) -> An
                 ),
             )
 
+        try:
+            backend.validate_request(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
         _apply_lora(spec, backend, request)
 
         with trace_predict(
@@ -430,6 +435,11 @@ def _build_asgi_app(specs: list[ModelSpec], *, load_backends: bool = True) -> An
                     f"got '{request.model_type}'"
                 ),
             )
+
+        try:
+            backend.validate_request(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         _apply_lora(spec, backend, request)
 

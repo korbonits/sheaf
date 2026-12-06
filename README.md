@@ -33,7 +33,7 @@ Each model type gets a typed request/response contract. Batching, caching, and s
 
 ```bash
 pip install sheaf-serve                           # core only
-pip install "sheaf-serve[time-series]"            # + Chronos2 / TimesFM / Moirai
+pip install "sheaf-serve[time-series]"            # + Chronos / TimesFM
 pip install "sheaf-serve[tabular]"                # + TabPFN
 pip install "sheaf-serve[molecular]"              # + ESM-3  (Python 3.12+)
 pip install "sheaf-serve[protein]"                # + ESMC / ESMFold2 deps (Python 3.12+)
@@ -198,7 +198,7 @@ Biohub release announcement: <https://github.com/Biohub/esm> · preprint: <https
 
 | Type | Status | Backends |
 |---|---|---|
-| Time series | ✅ v0.1 | Chronos2, Chronos-Bolt, TimesFM, Moirai |
+| Time series | ✅ v0.1 | Chronos-3, Chronos-2, Chronos-Bolt, TimesFM, Moirai |
 | Tabular | ✅ v0.1 | TabPFN v2 |
 | Audio transcription | ✅ v0.3 | Whisper, faster-whisper |
 | Audio generation | ✅ v0.3 | MusicGen |

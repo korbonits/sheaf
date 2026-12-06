@@ -1,5 +1,6 @@
 """API contract for time series foundation models (Chronos2, TimesFM, etc.)."""
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal, cast
 
@@ -90,6 +91,53 @@ class TimeSeriesRequest(BaseRequest):
         description="Number of samples — only used when output_mode=samples",
     )
 
+    # Chronos-3 only — other backends reject requests that set these.
+    aggregation: Literal["sum", "max", "min"] | None = Field(
+        default=None,
+        description=(
+            "Forecast this aggregate of the target over the horizon (or over "
+            "`aggregation_indices`) instead of one value per step. The response "
+            "`mean` and each quantile list then have length 1."
+        ),
+    )
+    aggregation_indices: list[int] | None = Field(
+        default=None,
+        description="0-based horizon steps to aggregate over (default: all steps)",
+    )
+    text: str | None = Field(
+        default=None,
+        description=(
+            "Natural-language context that steers the forecast, e.g. 'a promotion "
+            "doubles sales from 2026-12-10 for a week'. Requires `history_end` and "
+            "a deployment configured with a text translator."
+        ),
+    )
+    history_end: datetime | None = Field(
+        default=None,
+        description=(
+            "Timestamp of the last `history` value; anchors dates mentioned in `text`"
+        ),
+    )
+
+    @model_validator(mode="after")
+    def validate_chronos3_features(self) -> "TimeSeriesRequest":
+        if self.aggregation_indices is not None:
+            if self.aggregation is None:
+                raise ValueError("`aggregation_indices` requires `aggregation`.")
+            if not self.aggregation_indices or any(
+                i < 0 or i >= self.horizon for i in self.aggregation_indices
+            ):
+                raise ValueError(
+                    "`aggregation_indices` must be non-empty and within "
+                    f"[0, {self.horizon})."
+                )
+        if self.text is not None:
+            if self.aggregation is not None:
+                raise ValueError("`text` cannot be combined with `aggregation`.")
+            if self.history_end is None:
+                raise ValueError("`text` requires `history_end`.")
+        return self
+
     @model_validator(mode="after")
     def validate_input_source(self) -> "TimeSeriesRequest":
         if self.history is None and self.feature_ref is None:
@@ -143,7 +191,8 @@ class TimeSeriesResponse(BaseResponse):
 
     model_type: Literal[ModelType.TIME_SERIES] = ModelType.TIME_SERIES
 
-    # Mean forecast — always populated
+    # Mean forecast — always populated. Length is `horizon`, or 1 when the
+    # request set `aggregation`.
     mean: list[float]
 
     # Populated when output_mode=quantiles

@@ -8,7 +8,7 @@ only what you need.
 
 | Domain | Model | Backend (`backend=`) | Extras flag |
 |---|---|---|---|
-| **Time series** | Chronos2 / Chronos-Bolt | `chronos2` | `time-series` |
+| **Time series** | Chronos-3 / Chronos-2 / Chronos-Bolt | `chronos2` | `time-series` |
 | | TimesFM v2 | `timesfm` | `time-series` |
 | | Moirai | `moirai` | `moirai` |
 | **Tabular** | TabPFN v2 | `tabpfn` | `tabular` |
@@ -36,10 +36,58 @@ only what you need.
 | **Earth observation** | Prithvi-EO | `prithvi` | `earth-observation` |
 | **LiDAR / 3D** | PointNet | `pointnet` | `lidar` |
 
+## Chronos-3
+
+`backend="chronos2"` serves every Chronos family; pass
+`backend_kwargs={"model_id": "amazon/chronos-3-tiny"}` (through `-large`;
+base and large want a GPU). Two request fields are Chronos-3 only — other
+models answer them with a 422:
+
+```python
+# One number for the whole horizon instead of one per step.
+TimeSeriesRequest(
+    model_name="c3", history=history, horizon=24, frequency=Frequency.HOURLY,
+    aggregation="max",                # or "sum" / "min"
+    aggregation_indices=[18, 19, 20], # optional: only these horizon steps
+)   # response.mean and each quantile list have length 1
+
+# Steer the forecast with natural language.
+TimeSeriesRequest(
+    model_name="c3", history=history, horizon=24, frequency=Frequency.HOURLY,
+    text="Traffic returns from the failover region at noon tomorrow.",
+    history_end=datetime(2026, 12, 1, 23),  # timestamp of history[-1]
+)
+```
+
+Text steering needs a translator: Chronos-3 reads a restricted vocabulary,
+and an LLM on Amazon Bedrock rewrites the request text into it — one LLM
+call per text request, billed to your AWS account. Enable it per deployment:
+
+```python
+ModelSpec(
+    name="c3", model_type=ModelType.TIME_SERIES, backend="chronos2",
+    backend_kwargs={
+        "model_id": "amazon/chronos-3-base",
+        "translator_model_id": "us.anthropic.claude-haiku-5-5",
+        "translator_region": "us-east-1",
+    },
+)
+```
+
+Install `sheaf-serve[time-series,chronos-text]` and give the replica AWS
+credentials. The first text request also downloads the Qwen3-Embedding-0.6B
+text encoder (1.2 GB). A translation that fails is an error, never a silent
+unsteered forecast.
+
+`time-series` (chronos-forecasting 3.x, numpy 2) and `moirai` (uni2ts,
+numpy 1.26) cannot be installed together; serve them from separate
+environments.
+
 ## Cross-cutting extras
 
 | Extras flag | What it adds |
 |---|---|
+| `chronos-text` | Chronos-3 text steering (boto3 for the Bedrock translator) |
 | `feast` | Feast online feature store integration ([Feast →](../concepts/feast.md)) |
 | `modal` | Modal serverless deployment via `ModalServer` ([Modal →](../deployment/modal.md)) |
 | `metrics` | Prometheus exporter (`/metrics` endpoint) |

@@ -104,17 +104,26 @@ class TimesFMBackend(ModelBackend):
             raise TypeError("All requests must be TimeSeriesRequest for TimesFMBackend")
         return cast("list[BaseResponse]", self._run(ts_requests))
 
+    def validate_request(self, request: BaseRequest) -> None:
+        if not isinstance(request, TimeSeriesRequest):
+            return
+        if request.aggregation is not None or request.text is not None:
+            raise ValueError(
+                "`aggregation` and `text` are only supported by Chronos-3, not TimesFM."
+            )
+        if request.horizon > self._horizon_len:
+            raise ValueError(
+                f"Requested horizon {request.horizon} exceeds model's "
+                f"horizon_len={self._horizon_len}. "
+                f"Reinitialize with a larger horizon_len."
+            )
+
     def _run(self, requests: list[TimeSeriesRequest]) -> list[TimeSeriesResponse]:
         if self._model is None:
             raise RuntimeError("Backend not loaded. Call load() first.")
 
         for req in requests:
-            if req.horizon > self._horizon_len:
-                raise ValueError(
-                    f"Requested horizon {req.horizon} exceeds model's "
-                    f"horizon_len={self._horizon_len}. "
-                    f"Reinitialize with a larger horizon_len."
-                )
+            self.validate_request(req)
 
         contexts = [np.array(r.target_history, dtype=np.float32) for r in requests]
         freqs = [_FREQ_MAP.get(requests[0].frequency, 0)] * len(requests)

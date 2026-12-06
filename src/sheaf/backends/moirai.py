@@ -96,6 +96,14 @@ class MoiraiBackend(ModelBackend):
             raise TypeError("All requests must be TimeSeriesRequest for MoiraiBackend")
         return cast("list[BaseResponse]", self._run(ts_requests))
 
+    def validate_request(self, request: BaseRequest) -> None:
+        if isinstance(request, TimeSeriesRequest) and (
+            request.aggregation is not None or request.text is not None
+        ):
+            raise ValueError(
+                "`aggregation` and `text` are only supported by Chronos-3, not Moirai."
+            )
+
     def _run(self, requests: list[TimeSeriesRequest]) -> list[TimeSeriesResponse]:
         import pandas as pd  # ty: ignore[unresolved-import]
         from gluonts.dataset.common import (  # ty: ignore[unresolved-import]
@@ -107,6 +115,9 @@ class MoiraiBackend(ModelBackend):
 
         if self._module is None:
             raise RuntimeError("Backend not loaded. Call load() first.")
+
+        for req in requests:
+            self.validate_request(req)
 
         # Group by (horizon, n_variates) so each group shares one predictor.
         # Ray Serve may batch requests with different horizons together.
