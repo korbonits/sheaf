@@ -105,9 +105,10 @@ class TimesFMBackend(ModelBackend):
     def validate_request(self, request: BaseRequest) -> None:
         if not isinstance(request, TimeSeriesRequest):
             return
-        if request.aggregation is not None or request.text is not None:
+        if request.aggregation is not None or request.statements is not None:
             raise ValueError(
-                "`aggregation` and `text` are only supported by Chronos-3, not TimesFM."
+                "`aggregation` and `statements` are only supported by "
+                "Chronos-3, not TimesFM."
             )
         if request.horizon > self._horizon_len:
             raise ValueError(
