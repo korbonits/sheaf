@@ -65,6 +65,8 @@ vision = [
 pose = [
     "transformers>=4.46.0",
     "torch>=2.0.0",
+    "Pillow>=9.0.0",
+    "scipy>=1.10.0",  # ViTPose's image processor warps person crops with scipy
 ]
 optical-flow = [
     "torchvision>=0.15.0",
@@ -105,6 +107,7 @@ weather = [
 earth-observation = [
     "transformers>=4.37.0",  # Prithvi uses trust_remote_code=True
     "torch>=2.0.0",
+    "timm>=1.0.0",  # transformers loads the Prithvi backbone through TimmWrapper
 ]
 genomics = [
     "transformers>=4.37.0",  # Nucleotide Transformer via AutoModel + AutoTokenizer
@@ -133,6 +136,7 @@ diffusion = [
 video = [
     "transformers>=4.40.0",  # VideoMAE AutoModel support
     "torch>=2.0.0",
+    "Pillow>=9.0.0",
 ]
 feast = [
     "feast>=0.40.0",

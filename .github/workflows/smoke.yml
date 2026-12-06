@@ -1,0 +1,110 @@
+name: Live smoke
+
+# One real model load + one real predict per backend, in an environment
+# installed the way a user installs it: `pip install "sheaf-serve[extra]"`
+# resolved fresh, no lockfile.  The unit tests mock every model and uv.lock
+# pins every dependency, so neither notices when an upstream release breaks a
+# backend — the TimesFM backend was unloadable for five months that way.
+#
+# Cases live in smoke/cases.py.  Runs nightly against main and on demand.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "smoke/**"
+      - ".github/workflows/smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      cases: ${{ steps.cases.outputs.cases }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: cases
+        run: echo "cases=$(python3 smoke/run.py --matrix)" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.cases) }}
+    name: ${{ matrix.case }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Weights only — never the Python environment, which must resolve fresh.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/torch
+            ~/.cache/whisper
+            ~/.cache/mace
+          key: smoke-weights-${{ matrix.case }}
+
+      # --no-sources: resolve from PyPI like a user, ignoring [tool.uv.sources].
+      # --seed: put pip in the environment, as a user's venv has; Kokoro's
+      # spaCy model is pip-installed at first load.
+      - name: Install sheaf-serve[${{ matrix.extras }}]
+        run: |
+          uv venv --seed
+          uv pip install --no-sources ".[${{ matrix.extras }}]" ${{ matrix.pip }}
+
+      - name: Resolved versions
+        run: uv pip list | grep -iE "^(sheaf-serve|torch|torchvision|transformers|numpy|chronos-forecasting|timesfm|uni2ts|open[-_]clip[-_]torch|sam2|diffusers|kokoro|mace-torch|openai-whisper|faster-whisper) " || true
+
+      - name: Run ${{ matrix.case }}
+        run: |
+          set -o pipefail
+          .venv/bin/python smoke/run.py "${{ matrix.case }}" | tee smoke.log
+        env:
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+
+      - name: Summary
+        if: always()
+        run: |
+          line=$(grep '^SMOKE ' smoke.log 2>/dev/null | tail -1 || true)
+          echo "\`${{ matrix.case }}\` — ${line:-did not get as far as running (install failed?)}" >> "$GITHUB_STEP_SUMMARY"
+
+  # A scheduled failure otherwise only reaches whoever last touched the cron
+  # line, by email.  Keep one open issue that tracks the current state.
+  report:
+    needs: smoke
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open, update or close the tracking issue
+        run: |
+          title="Nightly live smoke is failing"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          failed=$(gh run view "${{ github.run_id }}" --json jobs \
+            --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
+          if [ -n "$failed" ]; then
+            body="Failing cases: $failed"$'\n\n'"Run: $RUN_URL"
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body "$body"
+            else
+              gh issue create --title "$title" --body "$body"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "All cases pass again: $RUN_URL"
+          fi

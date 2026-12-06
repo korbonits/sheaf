@@ -6969,6 +6969,7 @@ all = [
     { name = "sam2" },
     { name = "tabpfn" },
     { name = "timesfm", extra = ["torch"], marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "timm" },
     { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" } },
     { name = "transformers", version = "5.26.0", source = { registry = "https://pypi.org/simple" } },
 ]
@@ -7014,6 +7015,7 @@ docs = [
     { name = "pymdown-extensions" },
 ]
 earth-observation = [
+    { name = "timm" },
     { name = "torch", version = "2.3.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "torch", version = "2.4.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
@@ -7087,6 +7089,9 @@ optical-flow = [
     { name = "torchvision", version = "0.26.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 pose = [
+    { name = "pillow" },
+    { name = "scipy", version = "1.11.4", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-moirai'" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "torch", version = "2.3.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "torch", version = "2.4.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
@@ -7127,6 +7132,7 @@ tts = [
     { name = "transformers", version = "5.26.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 video = [
+    { name = "pillow" },
     { name = "torch", version = "2.3.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "torch", version = "2.4.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
@@ -7187,6 +7193,8 @@ requires-dist = [
     { name = "opentelemetry-sdk", marker = "extra == 'tracing'", specifier = ">=1.20.0" },
     { name = "pandas", marker = "extra == 'batch'", specifier = ">=2.0.0" },
     { name = "pillow", marker = "extra == 'multimodal-generation'", specifier = ">=9.0.0" },
+    { name = "pillow", marker = "extra == 'pose'", specifier = ">=9.0.0" },
+    { name = "pillow", marker = "extra == 'video'", specifier = ">=9.0.0" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.7.0" },
     { name = "prometheus-client", marker = "extra == 'metrics'", specifier = ">=0.20.0" },
     { name = "pyarrow", marker = "extra == 'batch'", specifier = ">=14.0.0" },
@@ -7199,10 +7207,12 @@ requires-dist = [
     { name = "redis", marker = "extra == 'worker'", specifier = ">=5.0.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.4.0" },
     { name = "sam2", marker = "extra == 'vision'", specifier = ">=1.0" },
+    { name = "scipy", marker = "extra == 'pose'", specifier = ">=1.10.0" },
     { name = "sheaf-serve", extras = ["time-series", "tabular", "audio", "audio-generation", "tts", "vision", "genomics", "small-molecule", "materials", "earth-observation", "feast", "milvus"], marker = "extra == 'all'" },
     { name = "soundfile", marker = "extra == 'kokoro'", specifier = ">=0.12.1" },
     { name = "tabpfn", marker = "extra == 'tabular'", specifier = ">=2.0.0" },
     { name = "timesfm", extras = ["torch"], marker = "extra == 'time-series'", specifier = ">=3.0.0" },
+    { name = "timm", marker = "extra == 'earth-observation'", specifier = ">=1.0.0" },
     { name = "torch", marker = "extra == 'audio-generation'", specifier = ">=2.0.0" },
     { name = "torch", marker = "extra == 'diffusion'", specifier = ">=2.0.0" },
     { name = "torch", marker = "extra == 'earth-observation'", specifier = ">=2.0.0" },
@@ -7835,11 +7845,16 @@ name = "timm"
 version = "1.0.26"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "huggingface-hub", version = "0.36.2", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "pyyaml" },
     { name = "safetensors" },
-    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" } },
-    { name = "torchvision", version = "0.26.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "torch", version = "2.3.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "torch", version = "2.4.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "torchvision", version = "0.18.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "torchvision", version = "0.19.1", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai') or (python_full_version >= '3.14' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "torchvision", version = "0.26.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/7b/1e/e924b3b2326a856aaf68586f9c52a5fc81ef45715eca408393b68c597e0e/timm-1.0.26.tar.gz", hash = "sha256:f66f082f2f381cf68431c22714c8b70f723837fa2a185b155961eab90f2d5b10", size = 2419859, upload-time = "2026-03-23T18:12:10.272Z" }
 wheels = [

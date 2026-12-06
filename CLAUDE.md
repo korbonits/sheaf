@@ -225,6 +225,15 @@ tests/                 # test_<backend>_backend.py (mocked) + test_smoke_*.py (g
 - **Compile cache** — `ModelOptConfig.jit_root` → `TRITON_CACHE_DIR` / `TORCH_EXTENSIONS_DIR` under `<root>/<torch-cuda-sm stack key>/` (the kits' layout), created 0700; pre-set vars win. The ESM C CUDA extension is built into the image (`~/.cache/esmc_sdkfused`).
 - **GPU proof is gated** — `tests/test_gpu_model_opt_esmc.py` (`SHEAF_GPU_KIT_TEST=1`) runs off and exact in separate subprocesses and compares float32 bits; CI only runs the mocked `test_esmc_model_opt.py` / `test_model_opt.py`.
 
+## Live smoke (`smoke/`, `.github/workflows/smoke.yml`)
+
+Nightly (and on PRs touching `smoke/`): per case in `smoke/cases.py`, a fresh `uv venv --seed` + `uv pip install --no-sources ".[extra]"` (resolved like a user's pip install, no lockfile), then one real `load()` + `predict()` on the smallest real model, with a check on the response. This exists because mocked unit tests + `uv.lock` hid months of breakage (TimesFM unloadable since timesfm 2.0; `[pose]` missing Pillow and scipy; `[earth-observation]` missing timm). Run one locally with `python smoke/run.py <case>` inside such an environment.
+
+- `Case.xfail` marks a backend known to be broken: the job passes while it fails and fails when it starts passing. Currently Prithvi (not loadable via `AutoModel`) and Nucleotide Transformer (default repo needs `trust_remote_code`, which the backend does not pass — enabling remote code is a deliberate decision, not a smoke fix).
+- `NOT_COVERED` lists backends with no live case (GPU-only, gated, token, multi-GB). Nobody has proof those still work.
+- Never add a dependency to a case's `pip` list to make it pass — that hides a hole in the extra. `pip` is only for things an extra cannot declare.
+- A scheduled failure opens (or comments on) the issue "Nightly live smoke is failing"; a clean run closes it.
+
 ## Adding a new backend
 
 1. Add typed request/response to `src/sheaf/api/<model_type>.py`
