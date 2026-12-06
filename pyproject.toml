@@ -35,10 +35,6 @@ time-series = [
     "chronos-forecasting>=3.0.0",
     "timesfm[torch]>=3.0.0",
 ]
-chronos-text = [
-    # Chronos-3 text steering: BedrockTranslator needs boto3.
-    "chronos-forecasting[text]>=3.0.0",
-]
 tabular = [
     "tabpfn>=2.0.0",
 ]
@@ -223,7 +219,6 @@ conflicts = [
     [{ extra = "moirai" }, { extra = "vision" }],
     [{ extra = "moirai" }, { extra = "all" }],
     [{ extra = "moirai" }, { extra = "time-series" }],
-    [{ extra = "moirai" }, { extra = "chronos-text" }],
 ]
 
 [tool.uv.sources]

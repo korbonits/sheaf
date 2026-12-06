@@ -51,33 +51,44 @@ TimeSeriesRequest(
     aggregation_indices=[18, 19, 20], # optional: only these horizon steps
 )   # response.mean and each quantile list have length 1
 
-# Steer the forecast with natural language.
+# Steer the forecast with what you know about the future.
 TimeSeriesRequest(
     model_name="c3", history=history, horizon=24, frequency=Frequency.HOURLY,
-    text="Traffic returns from the failover region at noon tomorrow.",
-    history_end=datetime(2026, 12, 1, 23),  # timestamp of history[-1]
+    statements=[
+        ForecastStatement(
+            sentence="a lasting positive level shift, occurring 12 steps into "
+                     "the forecast window, with a height about 2.0 of the "
+                     "context range.",
+            type="level_shift",
+            episodes=[(12, 23)],   # steps from the forecast start, inclusive
+        ),
+        ForecastStatement(sentence="an upper limit of 150.", type="censor",
+                          ceiling=150.0),  # clips the forecast
+    ],
 )
 ```
 
-Text steering needs a translator: Chronos-3 reads a restricted vocabulary,
-and an LLM on Amazon Bedrock rewrites the request text into it — one LLM
-call per text request, billed to your AWS account. Enable it per deployment:
+Chronos-3 does not read free text. It reads statements in a restricted
+vocabulary, and upstream's `Translator` uses an LLM to turn plain language
+("traffic returns from the failover region at noon tomorrow") into them.
+Sheaf takes the statements, not the text: run the translation wherever you
+call Sheaf from, look at what it produced, and send it.
 
 ```python
-ModelSpec(
-    name="c3", model_type=ModelType.TIME_SERIES, backend="chronos2",
-    backend_kwargs={
-        "model_id": "amazon/chronos-3-base",
-        "translator_model_id": "us.anthropic.claude-haiku-5-5",
-        "translator_region": "us-east-1",
-    },
-)
+from dataclasses import asdict
+from chronos.chronos3.text import BedrockTranslator  # chronos-forecasting[text]
+
+translator = BedrockTranslator("us.anthropic.claude-haiku-5-5")
+texts = translator.translate_df(df, text, prediction_length=24)  # df: your history
+statements = [asdict(st) for st in texts.items[item_id].statements]
+# POST these as `statements` (JSON-serialisable as is)
 ```
 
-Install `sheaf-serve[time-series,chronos-text]` and give the replica AWS
-credentials. The first text request also downloads the Qwen3-Embedding-0.6B
-text encoder (1.2 GB). A translation that fails is an error, never a silent
-unsteered forecast.
+This keeps the serving path deterministic and cacheable, with no LLM call,
+cloud credentials or per-request spend inside the deployment. A statement
+Chronos-3 would reject (unknown `type`, reversed episode, floor above
+ceiling) or a horizon over 1024 steps gets a 422. The first steered request
+downloads the Qwen3-Embedding-0.6B text encoder (1.2 GB).
 
 ## TimesFM
 
@@ -95,7 +106,6 @@ environments.
 
 | Extras flag | What it adds |
 |---|---|
-| `chronos-text` | Chronos-3 text steering (boto3 for the Bedrock translator) |
 | `feast` | Feast online feature store integration ([Feast →](../concepts/feast.md)) |
 | `modal` | Modal serverless deployment via `ModalServer` ([Modal →](../deployment/modal.md)) |
 | `metrics` | Prometheus exporter (`/metrics` endpoint) |

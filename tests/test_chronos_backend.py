@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import types
-from datetime import datetime
+from dataclasses import dataclass
 from typing import Any
 from unittest.mock import patch
 
@@ -42,8 +42,14 @@ class _Chronos2Pipeline:
 
 
 class _Chronos3Pipeline:
+    max_output_patches = 2
+    model_output_patch_size = 2
+
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.model = types.SimpleNamespace(
+            text_config=types.SimpleNamespace(text_version=1)
+        )
 
     def predict_quantiles(
         self, inputs: list[Any], **kwargs: Any
@@ -69,16 +75,43 @@ class _Chronos3Pipeline:
         return pd.DataFrame(rows)
 
 
-class _Translator:
-    def __init__(self) -> None:
-        self.calls: list[dict[str, Any]] = []
+@dataclass
+class _Statement:
+    sentence: str
+    type: str
+    episodes: tuple[tuple[int, int], ...] = ()
+    period_steps: int | None = None
+    lows: tuple[int, ...] = ()
+    value_hints: tuple[float, ...] = ()
+    floor: float | None = None
+    ceiling: float | None = None
 
-    def translate_df(self, df: Any, text: Any, **kwargs: Any) -> str:
-        self.calls.append({"df": df, "text": text, **kwargs})
-        return "TRANSLATED"
+
+@dataclass
+class _ItemTranslation:
+    cutoff: Any
+    statements: tuple[Any, ...] = ()
 
 
-def _loaded_backend() -> tuple[Chronos2Backend, _Chronos3Pipeline]:
+@dataclass
+class _ForecastTexts:
+    freq: str
+    prediction_length: int
+    text_version: int
+    items: dict[str, Any]
+
+
+def _fake_text_module() -> types.ModuleType:
+    mod = types.ModuleType("chronos.chronos3.text")
+    mod.Statement = _Statement  # type: ignore[attr-defined]
+    mod.ItemTranslation = _ItemTranslation  # type: ignore[attr-defined]
+    mod.ForecastTexts = _ForecastTexts  # type: ignore[attr-defined]
+    return mod
+
+
+def _loaded_backend(
+    text_module: types.ModuleType | None = None,
+) -> tuple[Chronos2Backend, _Chronos3Pipeline]:
     pipeline = _Chronos3Pipeline()
 
     chronos_mod = types.ModuleType("chronos")
@@ -95,7 +128,15 @@ def _loaded_backend() -> tuple[Chronos2Backend, _Chronos3Pipeline]:
     torch_mod.tensor = lambda x, dtype=None: np.asarray(x)  # type: ignore[attr-defined]
 
     backend = Chronos2Backend(model_id="amazon/chronos-3-tiny")
-    patcher = patch.dict(sys.modules, {"chronos": chronos_mod, "torch": torch_mod})
+    patcher = patch.dict(
+        sys.modules,
+        {
+            "chronos": chronos_mod,
+            "chronos.chronos3": types.ModuleType("chronos.chronos3"),
+            "chronos.chronos3.text": text_module or _fake_text_module(),
+            "torch": torch_mod,
+        },
+    )
     patcher.start()
     backend.load()
     return backend, pipeline
@@ -164,42 +205,77 @@ def test_aggregation_is_grouped_and_returns_one_value() -> None:
     assert total.mean == [0.5]
 
 
-def test_text_is_translated_and_forecast_per_request() -> None:
+_SHIFT = {
+    "sentence": "a lasting positive level shift, occurring 1 steps into the "
+    "forecast window.",
+    "type": "level_shift",
+    "episodes": [(1, 2)],
+}
+
+
+def test_statements_are_forecast_per_request() -> None:
     pytest.importorskip("pandas")
     backend, pipeline = _loaded_backend()
-    backend._translator = translator = _Translator()
 
     resp, other = backend.batch_predict(
         [
             _req(
-                text="demand doubles tomorrow",
-                history_end=datetime(2026, 12, 1, 23),
+                statements=[_SHIFT],
                 output_mode=OutputMode.QUANTILES,
                 quantile_levels=[0.9],
             ),
-            _req(text="outage at noon", history_end=datetime(2026, 12, 2, 5)),
+            _req(statements=[{**_SHIFT, "ceiling": 9.0}]),
         ]
     )
 
-    call = translator.calls[0]
-    assert call["text"] == {"0": "demand doubles tomorrow", "1": "outage at noon"}
-    assert call["strict"] is True
+    call = pipeline.calls[0]
+    assert call["cross_learning"] is False
     assert call["freq"] == "h"
+    texts = call["text"]
+    assert texts.prediction_length == 3
+    assert texts.text_version == 1
+    assert set(texts.items) == {"0", "1"}
     first = call["df"][call["df"]["item_id"] == "0"]
-    assert first["timestamp"].iloc[-1] == datetime(2026, 12, 1, 23)
-    assert first["timestamp"].iloc[0] == datetime(2026, 12, 1, 20)
-    assert pipeline.calls[0]["text"] == "TRANSLATED"
-    assert pipeline.calls[0]["cross_learning"] is False
+    assert texts.items["0"].cutoff == first["timestamp"].iloc[-1]
+    assert texts.items["0"].statements[0].episodes == ((1, 2),)
+    assert texts.items["1"].statements[0].ceiling == 9.0
     assert resp.mean == [7.0, 7.0, 7.0]
     assert resp.quantiles == {"0.9": [0.9, 0.9, 0.9]}
     assert other.quantiles is None
 
 
-def test_text_without_translator_is_rejected() -> None:
+@pytest.mark.parametrize(
+    ("statement", "match"),
+    [
+        ({**_SHIFT, "type": "vibes"}, "unknown statement type"),
+        ({**_SHIFT, "episodes": [(3, 1)]}, "first step is after its last"),
+        ({**_SHIFT, "floor": 2.0, "ceiling": 1.0}, "above ceiling"),
+    ],
+)
+def test_invalid_statement_is_rejected_before_batching(
+    statement: dict[str, Any], match: str
+) -> None:
+    # upstream's own Statement validation, so this needs the real library
+    real_text = pytest.importorskip("chronos.chronos3.text")
+    backend, _ = _loaded_backend(real_text)
+
+    with pytest.raises(ValueError, match=match):
+        backend.validate_request(_req(statements=[statement]))
+
+
+def test_statements_horizon_limit() -> None:
     backend, _ = _loaded_backend()
 
-    with pytest.raises(ValueError, match="no text translator"):
-        backend.predict(_req(text="x", history_end=datetime(2026, 12, 1)))
+    with pytest.raises(ValueError, match="at most 4"):
+        backend.validate_request(
+            TimeSeriesRequest(
+                model_name="m",
+                history=[1.0, 2.0],
+                horizon=5,
+                frequency=Frequency.HOURLY,
+                statements=[_SHIFT],
+            )
+        )
 
 
 def test_non_chronos3_rejects_aggregation() -> None:
@@ -210,32 +286,14 @@ def test_non_chronos3_rejects_aggregation() -> None:
         backend.predict(_req(aggregation="max"))
 
 
-def test_monthly_history_end_must_be_on_grid() -> None:
-    pytest.importorskip("pandas")
-    backend, _ = _loaded_backend()
-    backend._translator = _Translator()
-
-    with pytest.raises(ValueError, match="first or last day"):
-        backend.predict(
-            TimeSeriesRequest(
-                model_name="m",
-                history=[1.0, 2.0],
-                horizon=2,
-                frequency=Frequency.MONTHLY,
-                text="x",
-                history_end=datetime(2026, 11, 15),
-            )
-        )
-
-
 @pytest.mark.parametrize(
     "kwargs",
     [
         {"aggregation_indices": [0]},
         {"aggregation": "max", "aggregation_indices": [3]},
         {"aggregation": "max", "aggregation_indices": []},
-        {"text": "x"},
-        {"text": "x", "history_end": datetime(2026, 1, 1), "aggregation": "sum"},
+        {"statements": []},
+        {"statements": [_SHIFT], "aggregation": "sum"},
     ],
 )
 def test_request_validation(kwargs: dict[str, Any]) -> None:

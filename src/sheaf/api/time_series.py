@@ -1,6 +1,5 @@
 """API contract for time series foundation models (Chronos2, TimesFM, etc.)."""
 
-from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal, cast
 
@@ -51,6 +50,42 @@ class FeatureRef(BaseModel):
         description="Entity join key (column name defined in the feature view)"
     )
     entity_value: str = Field(description="Entity value to look up, e.g. 'AAPL'")
+
+
+class ForecastStatement(BaseModel):
+    """One thing known about the future of a series, in Chronos-3's vocabulary.
+
+    Chronos-3 does not read free text: an LLM first rewrites it into
+    statements like this one (``chronos.chronos3.text.Translator``).  Run that
+    step client-side and send its output here; the fields mirror
+    ``chronos.chronos3.text.Statement`` and steps count from the forecast
+    start (0 is the first forecast step, -1 the last history step).
+    """
+
+    sentence: str = Field(description="The sentence the model reads")
+    type: str = Field(
+        description="Statement type, e.g. 'level_shift', 'spike', 'seasonality'"
+    )
+    episodes: list[tuple[int, int]] = Field(
+        default_factory=list,
+        description="(first, last) steps, inclusive, where the statement holds",
+    )
+    period_steps: int | None = Field(
+        default=None, description="A seasonality's period, in steps"
+    )
+    lows: list[int] = Field(
+        default_factory=list, description="Steps where a seasonality is at a low"
+    )
+    value_hints: list[float] = Field(
+        default_factory=list,
+        description="Raw values the sentence says the series reaches",
+    )
+    floor: float | None = Field(
+        default=None, description="Clip the forecast from below where this holds"
+    )
+    ceiling: float | None = Field(
+        default=None, description="Clip the forecast from above where this holds"
+    )
 
 
 class TimeSeriesRequest(BaseRequest):
@@ -104,18 +139,13 @@ class TimeSeriesRequest(BaseRequest):
         default=None,
         description="0-based horizon steps to aggregate over (default: all steps)",
     )
-    text: str | None = Field(
+    statements: list[ForecastStatement] | None = Field(
         default=None,
+        min_length=1,
         description=(
-            "Natural-language context that steers the forecast, e.g. 'a promotion "
-            "doubles sales from 2026-12-10 for a week'. Requires `history_end` and "
-            "a deployment configured with a text translator."
-        ),
-    )
-    history_end: datetime | None = Field(
-        default=None,
-        description=(
-            "Timestamp of the last `history` value; anchors dates mentioned in `text`"
+            "Steer the forecast with statements about the future (a promotion, "
+            "an outage, a planned change), already translated into Chronos-3's "
+            "vocabulary"
         ),
     )
 
@@ -131,11 +161,8 @@ class TimeSeriesRequest(BaseRequest):
                     "`aggregation_indices` must be non-empty and within "
                     f"[0, {self.horizon})."
                 )
-        if self.text is not None:
-            if self.aggregation is not None:
-                raise ValueError("`text` cannot be combined with `aggregation`.")
-            if self.history_end is None:
-                raise ValueError("`text` requires `history_end`.")
+        if self.statements is not None and self.aggregation is not None:
+            raise ValueError("`statements` cannot be combined with `aggregation`.")
         return self
 
     @model_validator(mode="after")

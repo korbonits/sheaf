@@ -98,10 +98,11 @@ class MoiraiBackend(ModelBackend):
 
     def validate_request(self, request: BaseRequest) -> None:
         if isinstance(request, TimeSeriesRequest) and (
-            request.aggregation is not None or request.text is not None
+            request.aggregation is not None or request.statements is not None
         ):
             raise ValueError(
-                "`aggregation` and `text` are only supported by Chronos-3, not Moirai."
+                "`aggregation` and `statements` are only supported by "
+                "Chronos-3, not Moirai."
             )
 
     def _run(self, requests: list[TimeSeriesRequest]) -> list[TimeSeriesResponse]:
