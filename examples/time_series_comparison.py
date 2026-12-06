@@ -55,7 +55,7 @@ chronos = Chronos2Backend(model_id="amazon/chronos-bolt-tiny", device_map="cpu")
 chronos.load()
 
 print("Loading TimesFM...")
-timesfm = TimesFMBackend(model_id="google/timesfm-1.0-200m-pytorch", backend="cpu")
+timesfm = TimesFMBackend(model_id="google/timesfm-2.5-200m-pytorch")
 timesfm.load()
 
 print("\nForecasting next 12 hours...\n")

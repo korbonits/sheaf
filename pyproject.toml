@@ -33,7 +33,7 @@ dependencies = [
 [project.optional-dependencies]
 time-series = [
     "chronos-forecasting>=3.0.0",
-    "timesfm[torch]>=1.0.0",
+    "timesfm[torch]>=3.0.0",
 ]
 chronos-text = [
     # Chronos-3 text steering: BedrockTranslator needs boto3.
