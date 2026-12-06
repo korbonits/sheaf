@@ -58,9 +58,10 @@ jobs:
       # --no-sources: resolve from PyPI like a user, ignoring [tool.uv.sources].
       # --seed: put pip in the environment, as a user's venv has; Kokoro's
       # spaCy model is pip-installed at first load.
+      # --clear: setup-uv already created an empty .venv for this Python.
       - name: Install sheaf-serve[${{ matrix.extras }}]
         run: |
-          uv venv --seed
+          uv venv --seed --clear
           uv pip install --no-sources ".[${{ matrix.extras }}]" ${{ matrix.pip }}
 
       - name: Resolved versions
