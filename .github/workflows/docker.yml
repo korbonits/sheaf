@@ -57,23 +57,31 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Building image for sheaf-serve==${VERSION}"
 
-      # PyPI's CDN can lag a minute or two behind a fresh upload, and the JSON
-      # API and the /simple/ index (what uv and pip resolve from) update
-      # separately.  Poll the simple index so the docker build's install
-      # doesn't race the publish.yml workflow.  Skipped on
-      # PR / dispatch — the version we read from pyproject.toml is whatever
-      # is currently on main, already propagated.
+      # PyPI's CDN can lag a minute or two behind a fresh upload, and its
+      # cache servers do not update together: on v0.14.1 one index response
+      # listed the new version, this step passed, and the docker build's
+      # install then got a stale index twice.  So resolve the release the way
+      # the build does (pip, no cache) and require 6 successes in a row, 10s
+      # apart, before building.  Skipped on PR / dispatch — the version we
+      # read from pyproject.toml is whatever is currently on main, already
+      # propagated.
       - name: Wait for sheaf-serve on PyPI
         if: github.event_name == 'push'
         run: |
-          for i in $(seq 1 30); do
-            if curl -sf -H "Accept: application/vnd.pypi.simple.v1+json" \
-                https://pypi.org/simple/sheaf-serve/ \
-                | jq -e --arg v "$SHEAF_VERSION" '.versions | index($v)' > /dev/null; then
-              echo "sheaf-serve==${SHEAF_VERSION} is on PyPI"
-              exit 0
+          streak=0
+          for i in $(seq 1 60); do
+            if pip download --quiet --no-deps --no-cache-dir -d "$(mktemp -d)" \
+                "sheaf-serve==${SHEAF_VERSION}" > /dev/null 2>&1; then
+              streak=$((streak + 1))
+              echo "Attempt $i/60: resolved (${streak}/6 in a row)"
+              if [ "$streak" -ge 6 ]; then
+                echo "sheaf-serve==${SHEAF_VERSION} is on PyPI"
+                exit 0
+              fi
+            else
+              streak=0
+              echo "Attempt $i/60: not resolvable yet"
             fi
-            echo "Attempt $i/30: not yet on PyPI, sleeping 10s..."
             sleep 10
           done
           echo "::error::Timed out waiting for sheaf-serve==${SHEAF_VERSION} on PyPI"
