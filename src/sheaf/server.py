@@ -246,6 +246,11 @@ class _SheafDeployment:
                 ),
             )
 
+        try:
+            self._backend.validate_request(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
         _request_adapters = getattr(request, "adapters", None) or []
         if _request_adapters:
             if self._spec.lora is None:
@@ -362,6 +367,11 @@ class _SheafDeployment:
                     f"got '{request.model_type}'"
                 ),
             )
+
+        try:
+            self._backend.validate_request(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         _stream_adapters = getattr(request, "adapters", None) or []
         if _stream_adapters:

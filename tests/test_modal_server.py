@@ -173,6 +173,39 @@ class TestBuildAsgiApp:
         r = client.post("/ts/predict", json={"model_type": "time_series"})
         assert r.status_code == 422
 
+    def test_backend_validate_request_returns_422(self) -> None:
+        from sheaf.registry import register_backend
+        from tests.stubs import SmokeTimeSeriesBackend
+
+        @register_backend("_validate_stub")
+        class _Picky(SmokeTimeSeriesBackend):
+            def validate_request(self, request):  # type: ignore[no-untyped-def]
+                if request.horizon > 2:
+                    raise ValueError("horizon too long for this deployment")
+
+        app = _build_asgi_app(
+            [
+                ModelSpec(
+                    name="picky",
+                    model_type=ModelType.TIME_SERIES,
+                    backend="_validate_stub",
+                    resources=ResourceConfig(num_cpus=1),
+                )
+            ]
+        )
+        client = TestClient(app)
+        payload = {
+            "model_type": "time_series",
+            "model_name": "picky",
+            "history": [1.0, 2.0],
+            "horizon": 3,
+            "frequency": "1h",
+        }
+        r = client.post("/picky/predict", json=payload)
+        assert r.status_code == 422
+        assert r.json()["detail"] == "horizon too long for this deployment"
+        assert client.post("/picky/predict", json={**payload, "horizon": 2}).is_success
+
     def test_backend_exception_returns_500(self) -> None:
         app = _build_asgi_app(
             [

@@ -30,7 +30,7 @@ is the substrate. [Feast](https://feast.dev) is a first-class input primitive.
 
 ```bash
 pip install sheaf-serve                       # core
-pip install "sheaf-serve[time-series]"        # + Chronos2 / TimesFM / Moirai
+pip install "sheaf-serve[time-series]"        # + Chronos / TimesFM
 pip install "sheaf-serve[vision]"             # + DINOv2 / OpenCLIP / SAM2 / DETR / Depth-Anything
 pip install "sheaf-serve[diffusion]"          # + FLUX
 pip install "sheaf-serve[multimodal-generation]"  # + SDXL img2img / inpaint

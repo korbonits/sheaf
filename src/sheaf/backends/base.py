@@ -82,6 +82,14 @@ class ModelBackend(ABC):
         """The ModelType this backend serves."""
         ...
 
+    def validate_request(self, request: BaseRequest) -> None:
+        """Raise ``ValueError`` if this backend cannot serve ``request``.
+
+        The serving paths call this per request before batching and answer
+        with a 422, so one unsupported request does not fail the other
+        requests in its batch window.  Default: accept everything.
+        """
+
     # ------------------------------------------------------------------
     # Inference optimization kits — opt-in (sheaf.model_opt)
     # ------------------------------------------------------------------
