@@ -1,23 +1,26 @@
 """TimesFM backend for time series forecasting.
 
-Requires: pip install "sheaf-serve[time-series]"
-Model: google/timesfm-1.0-200m-pytorch (CPU-compatible, ~200M params)
+Requires: pip install "sheaf-serve[time-series]"  (timesfm >= 3.0)
 
-Key differences from Chronos-Bolt:
-- horizon_len is fixed at load time; longer requests are truncated
-- quantiles are always computed at all 9 levels (0.1..0.9); we select at response time
-- freq is an integer: 0=high (hourly/daily), 1=medium (weekly/monthly), 2=low
+Two model families, selected by ``model_id``:
+- TimesFM 2.5: google/timesfm-2.5-200m-pytorch (default; Apache-2.0, runs on CPU)
+- TimesFM 3.0: google/timesfm-3.0-pytorch (non-commercial licence)
+
+Key differences from Chronos:
+- horizon_len is fixed at load time; longer requests are rejected
+- quantiles are always computed at 9 levels (0.1..0.9); we select or
+  interpolate at response time
+- the device is chosen by timesfm: CUDA when available, else CPU
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 import numpy as np
 
 from sheaf.api.base import BaseRequest, BaseResponse, ModelType
 from sheaf.api.time_series import (
-    Frequency,
     OutputMode,
     TimeSeriesRequest,
     TimeSeriesResponse,
@@ -28,45 +31,33 @@ from sheaf.registry import register_backend
 # TimesFM outputs 9 quantiles at these fixed levels
 _TIMESFM_QUANTILE_LEVELS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
-# Map our Frequency enum to TimesFM's freq integers
-# 0 = high frequency (sub-daily through daily)
-# 1 = medium frequency (weekly through monthly)
-# 2 = low frequency (quarterly, yearly)
-_FREQ_MAP: dict[Frequency, int] = {
-    Frequency.MINUTELY: 0,
-    Frequency.FIVE_MINUTELY: 0,
-    Frequency.FIFTEEN_MINUTELY: 0,
-    Frequency.HOURLY: 0,
-    Frequency.DAILY: 0,
-    Frequency.WEEKLY: 1,
-    Frequency.MONTHLY: 1,
-}
-
 
 @register_backend("timesfm")
 class TimesFMBackend(ModelBackend):
-    """ModelBackend for Google TimesFM.
+    """ModelBackend for Google TimesFM 2.5 and 3.0.
 
     Args:
-        model_id: HuggingFace model ID. Use "google/timesfm-1.0-200m-pytorch" for CPU.
-        backend: "cpu", "gpu", or "tpu"
-        horizon_len: Max forecast horizon. Must match checkpoint architecture
-                     (default 128). Raises if request horizon exceeds this.
+        model_id: HuggingFace model ID. "google/timesfm-2.5-200m-pytorch"
+            (default) or "google/timesfm-3.0-pytorch".
+        horizon_len: Max forecast horizon; requests beyond it get a 422.
+        context_len: Most recent history steps the model reads (TimesFM 2.5
+            pads every series to this length, so it sets the compute cost).
         per_core_batch_size: Batch size per device.
     """
 
     def __init__(
         self,
-        model_id: str = "google/timesfm-1.0-200m-pytorch",
-        backend: Literal["cpu", "gpu", "tpu"] = "cpu",
+        model_id: str = "google/timesfm-2.5-200m-pytorch",
         horizon_len: int = 128,
+        context_len: int = 1024,
         per_core_batch_size: int = 32,
     ) -> None:
         self._model_id = model_id
-        self._backend = backend
         self._horizon_len = horizon_len
+        self._context_len = context_len
         self._per_core_batch_size = per_core_batch_size
         self._model: Any = None
+        self._is_v3 = "timesfm-3" in model_id
 
     @property
     def model_type(self) -> str:
@@ -81,16 +72,23 @@ class TimesFMBackend(ModelBackend):
                 "Install it with: pip install 'sheaf-serve[time-series]'"
             ) from e
 
-        self._model = timesfm.TimesFm(
-            hparams=timesfm.TimesFmHparams(
-                backend=self._backend,
+        if self._is_v3:
+            self._model = timesfm.TimesFM3Forecaster.from_pretrained(
+                self._model_id,
                 per_core_batch_size=self._per_core_batch_size,
-                horizon_len=self._horizon_len,
-                # Use all 9 default quantile levels — we select at response time
-            ),
-            checkpoint=timesfm.TimesFmCheckpoint(
-                huggingface_repo_id=self._model_id,
-            ),
+            )
+            return
+
+        self._model = timesfm.TimesFM_2p5_200M_torch.from_pretrained(self._model_id)
+        self._model.compile(
+            timesfm.ForecastConfig(
+                max_context=self._context_len,
+                max_horizon=self._horizon_len,
+                per_core_batch_size=self._per_core_batch_size,
+                normalize_inputs=True,
+                use_continuous_quantile_head=True,
+                fix_quantile_crossing=True,
+            )
         )
 
     def predict(self, request: BaseRequest) -> BaseResponse:
@@ -126,14 +124,28 @@ class TimesFMBackend(ModelBackend):
             self.validate_request(req)
 
         contexts = [np.array(r.target_history, dtype=np.float32) for r in requests]
-        freqs = [_FREQ_MAP.get(requests[0].frequency, 0)] * len(requests)
+        # One call at the longest horizon; each response is truncated to its own.
+        horizon = max(r.horizon for r in requests)
 
-        # point: [batch, horizon_len]
-        # quantile_preds: [batch, horizon_len, n_quantiles=9]
-        point, quantile_preds = self._model.forecast(inputs=contexts, freq=freqs)
+        if self._is_v3:
+            outputs = list(
+                self._model.predict_batch(
+                    [c[-self._context_len :] for c in contexts],
+                    horizon,
+                    return_quantiles=True,
+                )
+            )
+            # forecast: [horizon] (median); quantiles: [horizon, 9]
+            return [
+                self._build_response(req, out.forecast, out.quantiles)
+                for req, out in zip(requests, outputs, strict=True)
+            ]
 
+        # point: [batch, horizon]; quantile_preds: [batch, horizon, 10] where
+        # index 0 is the mean and 1..9 are the quantile levels.
+        point, quantile_preds = self._model.forecast(horizon=horizon, inputs=contexts)
         return [
-            self._build_response(req, point[i], quantile_preds[i])
+            self._build_response(req, point[i], quantile_preds[i][:, 1:])
             for i, req in enumerate(requests)
         ]
 

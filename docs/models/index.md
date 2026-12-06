@@ -9,7 +9,7 @@ only what you need.
 | Domain | Model | Backend (`backend=`) | Extras flag |
 |---|---|---|---|
 | **Time series** | Chronos-3 / Chronos-2 / Chronos-Bolt | `chronos2` | `time-series` |
-| | TimesFM v2 | `timesfm` | `time-series` |
+| | TimesFM 2.5 / 3.0 | `timesfm` | `time-series` |
 | | Moirai | `moirai` | `moirai` |
 | **Tabular** | TabPFN v2 | `tabpfn` | `tabular` |
 | **Audio (ASR)** | Whisper | `whisper` | `audio` |
@@ -78,6 +78,14 @@ Install `sheaf-serve[time-series,chronos-text]` and give the replica AWS
 credentials. The first text request also downloads the Qwen3-Embedding-0.6B
 text encoder (1.2 GB). A translation that fails is an error, never a silent
 unsteered forecast.
+
+## TimesFM
+
+`backend="timesfm"` needs `timesfm>=3.0` and serves
+`google/timesfm-2.5-200m-pytorch` (default, Apache-2.0, fine on CPU) or
+`google/timesfm-3.0-pytorch` — whose weights are under Google's TimesFM
+Non-Commercial License. `horizon_len` (default 128) caps the horizon; longer
+requests get a 422.
 
 `time-series` (chronos-forecasting 3.x, numpy 2) and `moirai` (uni2ts,
 numpy 1.26) cannot be installed together; serve them from separate
