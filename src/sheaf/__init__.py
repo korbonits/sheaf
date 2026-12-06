@@ -6,7 +6,7 @@ from __future__ import annotations
 from sheaf.modal_server import ModalServer
 from sheaf.spec import ModelSpec
 
-__version__ = "0.14.0"
+__version__ = "0.14.1"
 __all__ = ["ModalServer", "ModelServer", "ModelSpec", "build_app"]
 
 
