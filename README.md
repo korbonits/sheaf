@@ -348,6 +348,14 @@ Anthropic's [biomolecular inference optimization kits](https://github.com/anthro
 - [x] 0.13.0: ESMFold2 `off` / `exact` / `fast` (`biohub/ESMFold2` and `biohub/ESMFold2-Fast`): `exact` bitwise identical to `off` on H100, 1.6–2.6× faster; `fast` 2.9–7.8× faster, within stock's seed-to-seed variation ([results](bench/results/2026-09-26-esmfold2-kit-h100/README.md)).
 - [ ] ESMFold2 `big` (lowest peak memory, large inputs).
 
+**v0.14 — Chronos-3**
+
+- [x] `amazon/chronos-3-*` through the `chronos2` backend (requires `chronos-forecasting>=3.0`: numpy 2, transformers 5). Fixes the non-Bolt path, which crashed on Chronos-2 and Chronos-3.
+- [x] `TimeSeriesRequest.aggregation` / `aggregation_indices`: forecast the sum, max or min over the horizon.
+- [x] `TimeSeriesRequest.text` + `history_end`: natural-language steering, translated per deployment by a Bedrock model (`translator_model_id`, `[chronos-text]` extra).
+- [x] `ModelBackend.validate_request()`: requests a deployment cannot serve get a 422 instead of failing their whole batch.
+- [x] Breaking: `[time-series]` and `[moirai]` can no longer be installed together (numpy 2 vs uni2ts' numpy 1.26 pin).
+
 ---
 
 ## Architecture

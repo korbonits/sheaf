@@ -8,7 +8,7 @@ Each model type gets a typed request/response contract (Pydantic). Batching, cac
 
 PyPI: `pip install sheaf-serve`
 
-## Current state: v0.13.0 shipped (opt-in inference optimization kits via `ModelSpec.model_opt` — ESM C `off`/`exact` and ESMFold2 `off`/`exact`/`fast`, validated on H100; `biohub/ESMFold2-Fast` served on the kit path)
+## Current state: v0.14.0 shipped (Chronos-3 — quantiles, aggregate forecasts, text steering; `ModelBackend.validate_request()` → 422 before batching; opt-in inference optimization kits via `ModelSpec.model_opt` — ESM C `off`/`exact` and ESMFold2 `off`/`exact`/`fast`, validated on H100; `biohub/ESMFold2-Fast` served on the kit path)
 
 Per-version ship notes live in git history and release tags. This doc tracks what exists *now* and the non-obvious design choices behind it. For feature-level changelog, see `git log`.
 
