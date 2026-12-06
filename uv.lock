@@ -32,14 +32,14 @@ name = "accelerate"
 version = "1.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version < '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version >= '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "packaging" },
-    { name = "psutil" },
-    { name = "pyyaml" },
-    { name = "safetensors" },
-    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "packaging", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "psutil", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pyyaml", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "safetensors", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/ca/14/787e5498cd062640f0f3d92ef4ae4063174f76f9afd29d13fc52a319daae/accelerate-1.13.0.tar.gz", hash = "sha256:d631b4e0f5b3de4aff2d7e9e6857d164810dfc3237d54d017f075122d057b236", size = 402835, upload-time = "2026-03-04T19:34:12.359Z" }
 wheels = [
@@ -1741,37 +1741,37 @@ resolution-markers = [
     "python_full_version < '3.12'",
 ]
 dependencies = [
-    { name = "attrs" },
-    { name = "bigtree" },
-    { name = "click" },
-    { name = "colorama" },
+    { name = "attrs", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "bigtree", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "click", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "colorama", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "dask", extra = ["dataframe"], marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "dill" },
-    { name = "fastapi" },
+    { name = "dill", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "fastapi", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "gunicorn", marker = "(sys_platform != 'win32' and extra == 'extra-11-sheaf-serve-all') or (sys_platform != 'win32' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "jinja2" },
-    { name = "mmh3" },
+    { name = "jinja2", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "mmh3", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version < '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version >= '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "pandas" },
-    { name = "prometheus-client", version = "0.24.1", source = { registry = "https://pypi.org/simple" } },
-    { name = "protobuf" },
-    { name = "psutil" },
-    { name = "pyarrow" },
-    { name = "pydantic" },
-    { name = "pygments" },
-    { name = "pyjwt" },
-    { name = "pyyaml" },
-    { name = "requests" },
+    { name = "pandas", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "prometheus-client", version = "0.24.1", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "protobuf", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "psutil", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pyarrow", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pydantic", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pygments", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pyjwt", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pyyaml", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "requests", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "sqlalchemy", extra = ["mypy"], marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "starlette" },
-    { name = "tabulate" },
-    { name = "tenacity" },
-    { name = "toml" },
-    { name = "tqdm" },
-    { name = "typeguard" },
+    { name = "starlette", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "tabulate", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "tenacity", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "toml", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "tqdm", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "typeguard", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "uvicorn", extra = ["standard"], marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "uvicorn-worker" },
+    { name = "uvicorn-worker", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/77/40/428fa7eb57a3c80e8dd2f4252ab02870572d810c55ed4fad6f2aec097b51/feast-0.69.0.tar.gz", hash = "sha256:e03e969696205a11ac0a6b0d0b2294135edb76cb82a94db0bc313a2f6f62255c", size = 8061814, upload-time = "2026-12-05T15:55:56.122Z" }
 wheels = [
@@ -2897,10 +2897,10 @@ name = "kernels"
 version = "0.19.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" } },
-    { name = "packaging" },
-    { name = "pyyaml" },
-    { name = "tomlkit" },
+    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "packaging", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pyyaml", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "tomlkit", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/36/21/c0393537fcc3cb5ebaa95fb4bc2b0a2372d8b28ce0c76ee425eb99f92078/kernels-0.19.1.tar.gz", hash = "sha256:86950bdaead9890c68e9e87aed507167590f46e55994d08e9061db9150b2c173", size = 469005, upload-time = "2026-11-27T12:54:49.731Z" }
 wheels = [
@@ -3588,11 +3588,11 @@ resolution-markers = [
     "python_full_version < '3.12'",
 ]
 dependencies = [
-    { name = "ase" },
+    { name = "ase", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version < '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version >= '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "packaging" },
-    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" } },
+    { name = "packaging", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/e7/dd/4088a5e52e91c81a94fa7d92b03cfb75803371ccfe3283e128b33c74a992/matscipy-1.3.1.tar.gz", hash = "sha256:b66296fff34d63f36bbc5c23e307808c8060202016e779bf2d3fa762d8050258", size = 10465366, upload-time = "2026-10-13T13:49:19.662Z" }
 wheels = [
@@ -6945,7 +6945,7 @@ wheels = [
 
 [[package]]
 name = "sheaf-serve"
-version = "0.14.1"
+version = "0.15.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
@@ -7887,7 +7887,7 @@ resolution-markers = [
     "python_full_version < '3.12'",
 ]
 dependencies = [
-    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/e0/7c/2cabb2174e772636683008f2c5621949b645da7d303c596589e84516a184/tokenizers-0.23.3.tar.gz", hash = "sha256:cded33237c77caeef62944d32aa9a7ef42bdce2b3497e18d137e072a8c4be438", size = 385286, upload-time = "2026-10-09T10:16:55.759Z" }
 wheels = [
@@ -8219,8 +8219,8 @@ resolution-markers = [
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version < '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version >= '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "pillow" },
-    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "pillow", marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b4/bd/d552a2521bade3295b2c6e7a4a0d1022261cab7ca7011f4e2a330dbb3caa/torchvision-0.26.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:55bd6ad4ae77be01ba67a410b05b51f53b0d0ee45f146eb6a0dfb9007e70ab3c", size = 1863499, upload-time = "2026-03-23T18:12:58.696Z" },
@@ -8307,18 +8307,18 @@ resolution-markers = [
     "python_full_version < '3.12'",
 ]
 dependencies = [
-    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" } },
-    { name = "kernels" },
+    { name = "huggingface-hub", version = "2.6.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "kernels", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "1.26.4", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version < '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version < '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "(python_full_version >= '3.12' and extra == 'extra-11-sheaf-serve-all') or (python_full_version >= '3.12' and extra != 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-all' and extra == 'extra-11-sheaf-serve-moirai') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
-    { name = "packaging" },
-    { name = "pyyaml" },
-    { name = "regex" },
-    { name = "safetensors" },
-    { name = "tokenizers", version = "0.23.3", source = { registry = "https://pypi.org/simple" } },
-    { name = "tqdm" },
-    { name = "typer" },
+    { name = "packaging", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "pyyaml", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "regex", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "safetensors", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "tokenizers", version = "0.23.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "tqdm", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
+    { name = "typer", marker = "python_full_version < '3.12' or extra == 'extra-11-sheaf-serve-all' or extra != 'extra-11-sheaf-serve-moirai' or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-time-series') or (extra == 'extra-11-sheaf-serve-moirai' and extra == 'extra-11-sheaf-serve-vision')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/1b/01/451315684bf7dd2bb940db897428d7af04d32063456c4e5e8e32c46b6e79/transformers-5.26.0.tar.gz", hash = "sha256:0465a77e99685ac4770c6d5d1eb259556378f3a48ad9a59726e4dd148d65d666", size = 11091512, upload-time = "2026-12-04T02:08:51.069Z" }
 wheels = [
