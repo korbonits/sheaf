@@ -2,7 +2,7 @@
 
 Covers:
   - load() raises ImportError when transformers is absent
-  - load() passes model_name to AutoTokenizer and AutoModel
+  - load() passes model_name to AutoTokenizer and AutoModelForMaskedLM
   - load() moves model to specified device
   - load() stores tokenizer for test injectability
   - predict() rejects non-GenomicRequest inputs
@@ -122,7 +122,7 @@ def _make_model_output(
 ) -> MagicMock:
     hidden = FakeTensor(np.ones((1, n_tokens, hidden_size), dtype=np.float32))
     output = MagicMock()
-    output.last_hidden_state = hidden
+    output.hidden_states = (hidden,)
     return output
 
 
@@ -140,8 +140,8 @@ def _make_transformers_mod(
     tokenizer.return_value = _FakeTokenizerOutput()
 
     mod = ModuleType("transformers")
-    mod.AutoModel = MagicMock()  # type: ignore[attr-defined]
-    mod.AutoModel.from_pretrained.return_value = model  # type: ignore[attr-defined]
+    mod.AutoModelForMaskedLM = MagicMock()  # type: ignore[attr-defined]
+    mod.AutoModelForMaskedLM.from_pretrained.return_value = model  # type: ignore[attr-defined]
     mod.AutoTokenizer = MagicMock()  # type: ignore[attr-defined]
     mod.AutoTokenizer.from_pretrained.return_value = tokenizer  # type: ignore[attr-defined]
     return mod
@@ -172,7 +172,7 @@ def loaded_backend(mock_transformers: ModuleType):  # type: ignore[no-untyped-de
 
 
 def _wire(backend, mod: ModuleType) -> tuple[MagicMock, MagicMock]:
-    model = mod.AutoModel.from_pretrained.return_value
+    model = mod.AutoModelForMaskedLM.from_pretrained.return_value
     tokenizer = mod.AutoTokenizer.from_pretrained.return_value
     backend._model = model
     backend._tokenizer = tokenizer
@@ -236,10 +236,10 @@ def test_load_passes_model_name_to_tokenizer_and_model(
         backend.load()
 
     mock_transformers.AutoTokenizer.from_pretrained.assert_called_once_with(  # type: ignore[attr-defined]
-        model_name
+        model_name, trust_remote_code=False
     )
-    mock_transformers.AutoModel.from_pretrained.assert_called_once_with(  # type: ignore[attr-defined]
-        model_name
+    mock_transformers.AutoModelForMaskedLM.from_pretrained.assert_called_once_with(  # type: ignore[attr-defined]
+        model_name, trust_remote_code=False
     )
 
 
@@ -251,7 +251,7 @@ def test_load_moves_model_to_device(mock_transformers: ModuleType) -> None:
     with patch.dict(sys.modules, _mods):
         backend.load()
 
-    mock_transformers.AutoModel.from_pretrained.return_value.to.assert_called_once_with(  # type: ignore[attr-defined]
+    mock_transformers.AutoModelForMaskedLM.from_pretrained.return_value.to.assert_called_once_with(  # type: ignore[attr-defined]
         "cuda"
     )
 
@@ -323,7 +323,7 @@ def test_predict_mean_pooling_excludes_special_tokens(
     hidden_data[0, 0, :] = 99.0  # CLS — excluded
     hidden_data[0, -1, :] = 99.0  # EOS — excluded
     model_output = MagicMock()
-    model_output.last_hidden_state = FakeTensor(hidden_data)
+    model_output.hidden_states = (FakeTensor(hidden_data),)
 
     mock = _make_transformers_mod(n_tokens=n_tokens, hidden_size=hidden_size)
     model, tokenizer = _wire(loaded_backend, mock)
@@ -344,7 +344,7 @@ def test_predict_cls_pooling_takes_first_token(
     hidden_data[0, 0, :] = 3.0  # CLS token — selected
     hidden_data[0, 1:, :] = 99.0  # all others — ignored
     model_output = MagicMock()
-    model_output.last_hidden_state = FakeTensor(hidden_data)
+    model_output.hidden_states = (FakeTensor(hidden_data),)
 
     mock = _make_transformers_mod(n_tokens=n_tokens, hidden_size=hidden_size)
     model, tokenizer = _wire(loaded_backend, mock)
@@ -383,7 +383,7 @@ def test_predict_normalize_false_raw(loaded_backend) -> None:  # type: ignore[no
     hidden_data[0, 1:-1, :] = np.array([[3.0, 4.0]] * (n_tokens - 2))
     hidden_data[0, -1, :] = 99.0
     model_output = MagicMock()
-    model_output.last_hidden_state = FakeTensor(hidden_data)
+    model_output.hidden_states = (FakeTensor(hidden_data),)
 
     mock = _make_transformers_mod(n_tokens=n_tokens, hidden_size=hidden_size)
     model, tokenizer = _wire(loaded_backend, mock)

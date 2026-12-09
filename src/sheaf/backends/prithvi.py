@@ -1,12 +1,19 @@
-"""Prithvi Earth Observation backend via HuggingFace transformers.
+"""Prithvi Earth Observation backend.
 
 Requires: pip install "sheaf-serve[earth-observation]"
-Library:  transformers (trust_remote_code=True for Prithvi custom classes)
+Library:  torch + timm + einops; model code and weights from the HuggingFace Hub
 
 Supported models (HuggingFace Hub):
   "ibm-nasa-geospatial/Prithvi-EO-1.0-100M"    — 100M params, 6 HLS bands, T=3
   "ibm-nasa-geospatial/Prithvi-EO-2.0-300M"    — 300M params, flexible bands/time
   "ibm-nasa-geospatial/Prithvi-EO-2.0-600M"    — 600M params
+  "ibm-nasa-geospatial/Prithvi-EO-2.0-tiny-TL" — 5M params (also 100M/300M/600M -TL)
+
+Prithvi repos are not transformers models: each ships its architecture as
+``prithvi_mae.py`` next to a ``.pt`` checkpoint and a ``config.json``.
+``load()`` downloads and **executes that file from the model repo**, the same
+trust decision as ``trust_remote_code=True``.  Pin ``revision`` to a commit
+hash to fix the code that runs.
 
 Prithvi is a masked-autoencoder (MAE) ViT trained on Harmonized Landsat
 Sentinel-2 (HLS) data at 30 m resolution.  It is an image-only backbone;
@@ -25,27 +32,27 @@ Standard HLS band order (must match the model's training bands):
 Normalization
 -------------
 When ``SatelliteRequest.normalize=True`` (default), per-band z-score
-normalization is applied using the ``image_mean`` and ``image_std``
-statistics stored in the model's ``AutoImageProcessor`` config.  These
-stats match the HLS training distribution.  If your data is already
+normalization is applied using the ``mean`` and ``std`` statistics in the
+model repo's ``config.json``.  These match the HLS training distribution
+(raw HLS reflectance, scaled by 10000).  If your data is already
 normalized, set ``normalize=False``.
 
 Pooling
 -------
-Prithvi's MAE does not use a CLS token, so ``pooling="mean"`` (default)
-is recommended: all output tokens are averaged into a single vector.
-``pooling="cls"`` takes the first token (index 0); useful if the model
-version you are using prepends register / CLS tokens.
+``pooling="mean"`` (default) averages the patch tokens of the final encoder
+layer; ``pooling="cls"`` takes the CLS token.
 
 Output
 ------
 Returns a ``SatelliteResponse`` with a scene-level embedding of shape
-``(dim,)`` where ``dim`` is the model's hidden size (e.g. 768 for 300M).
+``(dim,)`` where ``dim`` is the model's hidden size (e.g. 1024 for 300M).
 """
 
 from __future__ import annotations
 
 import base64
+import importlib.util
+import json
 from typing import Any
 
 import numpy as np
@@ -61,24 +68,29 @@ class PrithviBackend(ModelBackend):
     """ModelBackend for Prithvi Earth Observation embeddings.
 
     Loads a Prithvi model checkpoint from HuggingFace Hub, applies
-    per-band normalization (optional), runs a forward pass, and returns
-    a mean-pooled or first-token scene embedding.
+    per-band normalization (optional), runs the encoder, and returns
+    a mean-pooled or CLS scene embedding.
 
     Args:
         model_name: HuggingFace model ID.
             "ibm-nasa-geospatial/Prithvi-EO-2.0-300M" (default)
         device: "cpu", "cuda", or "mps"
+        revision: Branch, tag or commit of the model repo.  load() executes
+            the repo's prithvi_mae.py; a commit hash pins that code.
     """
 
     def __init__(
         self,
         model_name: str = "ibm-nasa-geospatial/Prithvi-EO-2.0-300M",
         device: str = "cpu",
+        revision: str | None = None,
     ) -> None:
         self._model_name = model_name
         self._device = device
+        self._revision = revision
         self._model: Any = None
-        self._processor: Any = None  # AutoImageProcessor, stored for testability
+        self._mean: list[float] | None = None
+        self._std: list[float] | None = None
 
     @property
     def model_type(self) -> str:
@@ -86,24 +98,65 @@ class PrithviBackend(ModelBackend):
 
     def load(self) -> None:
         try:
-            from transformers import (  # ty: ignore[unresolved-import]
-                AutoImageProcessor,
-                AutoModel,
+            import torch  # ty: ignore[unresolved-import]
+            from huggingface_hub import (  # ty: ignore[unresolved-import]
+                hf_hub_download,
+                list_repo_files,
             )
         except ImportError as e:
             raise ImportError(
-                "transformers is required for the Prithvi backend. "
-                "Install it with: pip install 'sheaf-serve[earth-observation]'"
+                "torch and huggingface_hub are required for the Prithvi backend. "
+                "Install them with: pip install 'sheaf-serve[earth-observation]'"
             ) from e
 
-        self._processor = AutoImageProcessor.from_pretrained(
-            self._model_name, trust_remote_code=True
+        def fetch(filename: str) -> str:
+            return hf_hub_download(self._model_name, filename, revision=self._revision)
+
+        checkpoints = sorted(
+            f
+            for f in list_repo_files(self._model_name, revision=self._revision)
+            if f.endswith(".pt")
         )
-        self._model = AutoModel.from_pretrained(
-            self._model_name, trust_remote_code=True
+        if not checkpoints:
+            raise RuntimeError(f"No .pt checkpoint in {self._model_name}")
+
+        with open(fetch("config.json")) as fh:
+            cfg = json.load(fh)["pretrained_cfg"]
+        self._mean, self._std = cfg.get("mean"), cfg.get("std")
+
+        spec = importlib.util.spec_from_file_location(
+            "_sheaf_prithvi_mae", fetch("prithvi_mae.py")
         )
-        self._model = self._model.to(self._device)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Cannot import prithvi_mae.py from {self._model_name}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        model = module.PrithviMAE(**cfg)
+        # EO-1.0 keeps a legacy checkpoint next to the current one; the current
+        # one sorts last.
+        state = torch.load(
+            fetch(checkpoints[-1]), map_location="cpu", weights_only=True
+        )
+        # Position embeddings are fixed sin-cos buffers the model recomputes;
+        # the stored ones are sized for the pretraining grid.
+        state = {k: v for k, v in state.items() if "pos_embed" not in k}
+        model.load_state_dict(state, strict=False)
+        self._model = model.to(self._device)
         self._model.eval()
+
+    def validate_request(self, request: BaseRequest) -> None:
+        if (
+            isinstance(request, SatelliteRequest)
+            and request.normalize
+            and self._mean is not None
+            and len(self._mean) != request.n_bands
+        ):
+            raise ValueError(
+                f"normalize=True needs {len(self._mean)} bands to match the "
+                f"model's statistics, got {request.n_bands}; send the model's "
+                "bands or set normalize=False"
+            )
 
     def predict(self, request: BaseRequest) -> BaseResponse:
         if not isinstance(request, SatelliteRequest):
@@ -131,19 +184,21 @@ class PrithviBackend(ModelBackend):
         if request.normalize:
             pixels = self._normalize(pixels)
 
-        # Add batch dim → (1, n_time, n_bands, H, W)
-        pixel_tensor = torch.from_numpy(pixels).unsqueeze(0).to(self._device)
+        # (n_time, n_bands, H, W) → (1, n_bands, n_time, H, W)
+        pixel_tensor = (
+            torch.from_numpy(np.ascontiguousarray(pixels.transpose(1, 0, 2, 3)))
+            .unsqueeze(0)
+            .to(self._device)
+        )
 
         with torch.no_grad():
-            outputs = self._model(pixel_values=pixel_tensor)
-
-        # last_hidden_state: (1, seq_len, hidden_size)
-        hidden = outputs.last_hidden_state[0]  # (seq_len, hidden_size)
+            # final encoder layer: (1, 1 + n_patches, hidden_size), CLS first
+            hidden = self._model.forward_features(pixel_tensor)[-1][0]
 
         if request.pooling == "cls":
-            emb = hidden[0]  # first token
+            emb = hidden[0]
         else:
-            emb = hidden.mean(dim=0)  # mean over all tokens
+            emb = hidden[1:].mean(dim=0)
 
         return SatelliteResponse(
             request_id=request.request_id,
@@ -154,23 +209,12 @@ class PrithviBackend(ModelBackend):
         )
 
     def _normalize(self, pixels: np.ndarray) -> np.ndarray:
-        """Per-band z-score using image_mean / image_std from processor config.
+        """Per-band z-score with the model's training statistics.
 
-        Falls back to identity if the processor doesn't expose those stats.
         pixels shape: (n_time, n_bands, H, W)
         """
-        try:
-            means = np.array(self._processor.image_mean, dtype=np.float32)
-            stds = np.array(self._processor.image_std, dtype=np.float32)
-        except (AttributeError, TypeError):
-            return pixels  # no stats available — pass through
-
-        if means.shape[0] != pixels.shape[1]:
-            # Mismatch between processor bands and request bands — skip.
+        if self._mean is None or self._std is None:
             return pixels
-
-        # Broadcast over (n_time, n_bands, H, W)
-        means = means[np.newaxis, :, np.newaxis, np.newaxis]
-        stds = stds[np.newaxis, :, np.newaxis, np.newaxis]
-        stds = np.where(stds > 0, stds, 1.0)  # avoid division by zero
+        means = np.array(self._mean, dtype=np.float32)[None, :, None, None]
+        stds = np.array(self._std, dtype=np.float32)[None, :, None, None]
         return (pixels - means) / stds

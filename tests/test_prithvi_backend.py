@@ -1,76 +1,56 @@
-"""Tests for PrithviBackend — fully mocked, no transformers or torch required.
-
-Covers:
-  - load() raises ImportError when transformers is absent
-  - load() passes model_name and trust_remote_code to from_pretrained
-  - load() moves model to specified device
-  - predict() rejects non-SatelliteRequest inputs
-  - predict() returns SatelliteResponse with correct structure
-  - predict() dim matches hidden_size of fake model output
-  - predict() mean pooling averages all tokens
-  - predict() cls pooling takes the first token
-  - predict() n_time passed through to response
-  - predict() applies per-band normalization when normalize=True
-  - predict() skips normalization when normalize=False
-  - predict() skips normalization when band count mismatches processor stats
-  - _normalize handles missing processor stats gracefully
-  - batch_predict() runs each request independently
-"""
+"""Tests for PrithviBackend — mocked, no torch / timm / Hub access required."""
 
 from __future__ import annotations
 
 import base64
 import builtins
+import json
 import sys
+from pathlib import Path
 from types import ModuleType
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
 from sheaf.api.satellite import SatelliteRequest, SatelliteResponse
-
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
+from sheaf.backends.prithvi import PrithviBackend
 
 _N_TIME = 2
 _N_BANDS = 6
 _H, _W = 16, 16
-_DIM = 8  # fake hidden size
+_DIM = 8
 _BAND_NAMES = ["blue", "green", "red", "nir08", "swir16", "swir22"]
+_MODEL = "ibm-nasa-geospatial/Prithvi-EO-2.0-300M"
 
-# ---------------------------------------------------------------------------
-# Array helpers
-# ---------------------------------------------------------------------------
+# Stands in for the prithvi_mae.py a model repo ships; load() executes it.
+_FAKE_MAE = """
+class PrithviMAE:
+    def __init__(self, **cfg):
+        self.cfg = cfg
 
+    def load_state_dict(self, state, strict=True):
+        self.state, self.strict = state, strict
 
-def _enc(arr: np.ndarray) -> str:
-    return base64.b64encode(arr.astype(np.float32).tobytes()).decode()
+    def to(self, device):
+        self.device = device
+        return self
 
-
-def _zero_pixels(n_time: int = _N_TIME) -> str:
-    return _enc(np.zeros((n_time, _N_BANDS, _H, _W), dtype=np.float32))
-
-
-def _const_pixels(v: float, n_time: int = _N_TIME) -> str:
-    return _enc(np.full((n_time, _N_BANDS, _H, _W), v, dtype=np.float32))
-
-
-# ---------------------------------------------------------------------------
-# FakeTensor
-# ---------------------------------------------------------------------------
+    def eval(self):
+        self.evaled = True
+"""
 
 
 class FakeTensor:
-    def __init__(self, data: list | np.ndarray) -> None:
+    def __init__(self, data: Any) -> None:
         self._data = np.asarray(data, dtype=np.float32)
 
     @property
     def shape(self) -> tuple[int, ...]:
         return self._data.shape
 
-    def __getitem__(self, key):  # type: ignore[no-untyped-def]
+    def __getitem__(self, key: Any) -> FakeTensor:
         return FakeTensor(self._data[key])
 
     def mean(self, dim: int) -> FakeTensor:
@@ -100,112 +80,74 @@ class _NoGrad:
         pass
 
 
-def _make_torch_mod() -> ModuleType:
+def _torch_mod(state: dict[str, Any] | None = None) -> ModuleType:
     mod = ModuleType("torch")
     mod.no_grad = _NoGrad  # type: ignore[attr-defined]
-
-    def _from_numpy(arr: np.ndarray) -> FakeTensor:
-        return FakeTensor(arr)
-
-    mod.from_numpy = _from_numpy  # type: ignore[attr-defined]
+    mod.from_numpy = FakeTensor  # type: ignore[attr-defined]
+    mod.load = MagicMock(return_value=state or {})  # type: ignore[attr-defined]
     return mod
 
 
-_torch_mod = _make_torch_mod()
-
-# ---------------------------------------------------------------------------
-# Fake transformers module
-# ---------------------------------------------------------------------------
-
-
-def _make_model_output(n_tokens: int = 32, hidden_size: int = _DIM) -> MagicMock:
-    hidden = FakeTensor(np.ones((1, n_tokens, hidden_size), dtype=np.float32))
-    output = MagicMock()
-    output.last_hidden_state = hidden
-    return output
-
-
-def _make_transformers_mod(
-    hidden_size: int = _DIM,
-    n_tokens: int = 32,
-    image_mean: list[float] | None = None,
-    image_std: list[float] | None = None,
-) -> ModuleType:
-    if image_mean is None:
-        image_mean = [0.5] * _N_BANDS
-    if image_std is None:
-        image_std = [0.1] * _N_BANDS
-
-    model_output = _make_model_output(n_tokens=n_tokens, hidden_size=hidden_size)
-    model = MagicMock()
-    model.return_value = model_output
-    model.to.return_value = model
-    model.eval.return_value = None
-
-    processor = MagicMock()
-    processor.image_mean = image_mean
-    processor.image_std = image_std
-
-    mod = ModuleType("transformers")
-    mod.AutoModel = MagicMock()  # type: ignore[attr-defined]
-    mod.AutoModel.from_pretrained.return_value = model  # type: ignore[attr-defined]
-    mod.AutoImageProcessor = MagicMock()  # type: ignore[attr-defined]
-    mod.AutoImageProcessor.from_pretrained.return_value = processor  # type: ignore[attr-defined]
-    return mod
-
-
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
-
-
-@pytest.fixture
-def mock_transformers() -> ModuleType:
-    return _make_transformers_mod()
-
-
-@pytest.fixture
-def loaded_backend(mock_transformers: ModuleType):  # type: ignore[no-untyped-def]
-    from sheaf.backends.prithvi import PrithviBackend
-
-    backend = PrithviBackend(
-        model_name="ibm-nasa-geospatial/Prithvi-EO-2.0-300M", device="cpu"
+def _hub_mod(tmp_path: Path, files: list[str], cfg: dict[str, Any]) -> ModuleType:
+    (tmp_path / "config.json").write_text(json.dumps({"pretrained_cfg": cfg}))
+    (tmp_path / "prithvi_mae.py").write_text(_FAKE_MAE)
+    mod = ModuleType("huggingface_hub")
+    mod.list_repo_files = MagicMock(return_value=files)  # type: ignore[attr-defined]
+    mod.hf_hub_download = MagicMock(  # type: ignore[attr-defined]
+        side_effect=lambda repo, filename, revision=None: str(tmp_path / filename)
     )
-    _mods = {"transformers": mock_transformers, "torch": _torch_mod}
-    with patch.dict(sys.modules, _mods):
+    return mod
+
+
+def _load(
+    tmp_path: Path,
+    *,
+    files: list[str] | None = None,
+    cfg: dict[str, Any] | None = None,
+    state: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> tuple[PrithviBackend, ModuleType, ModuleType]:
+    if cfg is None:
+        cfg = {"embed_dim": _DIM, "mean": [0.5] * _N_BANDS, "std": [0.1] * _N_BANDS}
+    hub = _hub_mod(tmp_path, files or ["config.json", "Prithvi_EO_V2_300M.pt"], cfg)
+    torch = _torch_mod(state)
+    backend = PrithviBackend(model_name=_MODEL, **kwargs)
+    with patch.dict(sys.modules, {"huggingface_hub": hub, "torch": torch}):
         backend.load()
-    return backend
+    return backend, hub, torch
 
 
-def _wire(backend, mod: ModuleType) -> tuple[MagicMock, MagicMock]:
-    model = mod.AutoModel.from_pretrained.return_value
-    processor = mod.AutoImageProcessor.from_pretrained.return_value
+def _with_model(backend: PrithviBackend, hidden: np.ndarray) -> MagicMock:
+    model = MagicMock()
+    # forward_features returns one tensor per encoder layer
+    model.forward_features.return_value = [
+        FakeTensor(np.zeros_like(hidden)),
+        FakeTensor(hidden),
+    ]
     backend._model = model
-    backend._processor = processor
-    return model, processor
+    return model
 
 
-# ---------------------------------------------------------------------------
-# Request factory
-# ---------------------------------------------------------------------------
-
-
-def _make_request(
-    n_time: int = _N_TIME,
-    pooling: str = "mean",
-    normalize: bool = False,
-) -> SatelliteRequest:
+def _request(value: float = 0.0, **kwargs: Any) -> SatelliteRequest:
+    kwargs.setdefault("n_time", _N_TIME)
+    kwargs.setdefault("n_bands", _N_BANDS)
+    kwargs.setdefault("normalize", False)
+    pixels = np.full((kwargs["n_time"], kwargs["n_bands"], _H, _W), value, np.float32)
     return SatelliteRequest(
         model_name="prithvi",
-        pixels_b64=_zero_pixels(n_time),
-        n_time=n_time,
-        n_bands=_N_BANDS,
+        pixels_b64=base64.b64encode(pixels.tobytes()).decode(),
         height=_H,
         width=_W,
-        band_names=_BAND_NAMES,
-        pooling=pooling,  # type: ignore[arg-type]
-        normalize=normalize,
+        band_names=_BAND_NAMES[: kwargs["n_bands"]],
+        **kwargs,
     )
+
+
+def _predict(backend: PrithviBackend, request: SatelliteRequest) -> SatelliteResponse:
+    with patch.dict(sys.modules, {"torch": _torch_mod()}):
+        resp = backend.predict(request)
+    assert isinstance(resp, SatelliteResponse)
+    return resp
 
 
 # ---------------------------------------------------------------------------
@@ -213,253 +155,125 @@ def _make_request(
 # ---------------------------------------------------------------------------
 
 
-def test_load_raises_on_missing_transformers() -> None:
-    from sheaf.backends.prithvi import PrithviBackend
+def test_load_raises_on_missing_deps() -> None:
+    real_import = builtins.__import__
 
-    backend = PrithviBackend()
-    mods_without = {k: v for k, v in sys.modules.items() if "transformers" not in k}
-    _real_import = builtins.__import__
-
-    def _raise(name: str, *a: object, **kw: object) -> object:
-        if name == "transformers":
-            raise ModuleNotFoundError("No module named 'transformers'")
-        return _real_import(name, *a, **kw)
+    def _raise(name: str, *a: Any, **kw: Any) -> Any:
+        if name == "huggingface_hub":
+            raise ModuleNotFoundError("No module named 'huggingface_hub'")
+        return real_import(name, *a, **kw)
 
     with (
-        patch.dict(sys.modules, mods_without, clear=True),
+        patch.dict(sys.modules, {"torch": _torch_mod()}),
         patch("builtins.__import__", side_effect=_raise),
         pytest.raises(ImportError, match="sheaf-serve\\[earth-observation\\]"),
     ):
-        backend.load()
+        PrithviBackend().load()
 
 
-def test_load_passes_model_name_and_trust_remote_code(
-    mock_transformers: ModuleType,
-) -> None:
-    from sheaf.backends.prithvi import PrithviBackend
-
-    backend = PrithviBackend(model_name="ibm-nasa-geospatial/Prithvi-EO-1.0-100M")
-    _mods = {"transformers": mock_transformers, "torch": _torch_mod}
-    with patch.dict(sys.modules, _mods):
-        backend.load()
-
-    mock_transformers.AutoModel.from_pretrained.assert_called_once_with(  # type: ignore[attr-defined]
-        "ibm-nasa-geospatial/Prithvi-EO-1.0-100M", trust_remote_code=True
-    )
-    mock_transformers.AutoImageProcessor.from_pretrained.assert_called_once_with(  # type: ignore[attr-defined]
-        "ibm-nasa-geospatial/Prithvi-EO-1.0-100M", trust_remote_code=True
+def test_load_builds_model_from_repo_code_and_config(tmp_path: Path) -> None:
+    cfg = {"embed_dim": _DIM, "num_frames": 4, "mean": [1.0], "std": [2.0]}
+    state = {"encoder.w": 1, "encoder.pos_embed": 2, "decoder.decoder_pos_embed": 3}
+    backend, hub, torch = _load(
+        tmp_path, cfg=cfg, state=state, device="cuda", revision="abc123"
     )
 
+    model = backend._model
+    assert type(model).__name__ == "PrithviMAE"
+    assert model.cfg == cfg
+    # stored position embeddings are dropped; the model recomputes them
+    assert model.state == {"encoder.w": 1}
+    assert model.strict is False
+    assert model.device == "cuda"
+    assert model.evaled is True
+    assert (backend._mean, backend._std) == ([1.0], [2.0])
+    assert torch.load.call_args.kwargs["weights_only"] is True  # type: ignore[attr-defined]
+    for call in hub.hf_hub_download.call_args_list:  # type: ignore[attr-defined]
+        assert call.args[0] == _MODEL
+        assert call.kwargs["revision"] == "abc123"
 
-def test_load_moves_model_to_device(mock_transformers: ModuleType) -> None:
-    from sheaf.backends.prithvi import PrithviBackend
 
-    backend = PrithviBackend(device="cuda")
-    _mods = {"transformers": mock_transformers, "torch": _torch_mod}
-    with patch.dict(sys.modules, _mods):
-        backend.load()
-
-    mock_transformers.AutoModel.from_pretrained.return_value.to.assert_called_once_with(  # type: ignore[attr-defined]
-        "cuda"
+def test_load_picks_current_checkpoint_when_repo_has_two(tmp_path: Path) -> None:
+    _, hub, _ = _load(
+        tmp_path, files=["Prithvi_EO_V1_100M.pt", "Prithvi_100M.pt", "config.json"]
     )
+
+    fetched = [c.args[1] for c in hub.hf_hub_download.call_args_list]  # type: ignore[attr-defined]
+    assert "Prithvi_EO_V1_100M.pt" in fetched
+    assert "Prithvi_100M.pt" not in fetched
+
+
+def test_load_fails_without_checkpoint(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="No .pt checkpoint"):
+        _load(tmp_path, files=["config.json"])
 
 
 # ---------------------------------------------------------------------------
-# predict() — input validation
+# predict()
 # ---------------------------------------------------------------------------
 
 
-def test_predict_rejects_wrong_type(loaded_backend) -> None:  # type: ignore[no-untyped-def]
+def test_predict_rejects_wrong_type(tmp_path: Path) -> None:
     from sheaf.api.embedding import EmbeddingRequest
 
-    req = EmbeddingRequest(model_name="x", texts=["hello"])
+    backend, _, _ = _load(tmp_path)
     with pytest.raises(TypeError, match="SatelliteRequest"):
-        loaded_backend.predict(req)
+        backend.predict(EmbeddingRequest(model_name="x", texts=["hello"]))
 
 
-# ---------------------------------------------------------------------------
-# predict() — response structure
-# ---------------------------------------------------------------------------
+def test_predict_feeds_bands_first_and_pools_patch_tokens(tmp_path: Path) -> None:
+    backend, _, _ = _load(tmp_path)
+    hidden = np.ones((1, 5, _DIM), dtype=np.float32)
+    hidden[0, 0, :] = 99.0  # CLS, excluded from the mean
+    model = _with_model(backend, hidden)
 
+    resp = _predict(backend, _request(n_time=3))
 
-def test_predict_returns_satellite_response(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    mock = _make_transformers_mod()
-    _wire(loaded_backend, mock)
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        resp = loaded_backend.predict(_make_request())
-
-    assert isinstance(resp, SatelliteResponse)
+    (pixels,), _ = model.forward_features.call_args
+    assert pixels.shape == (1, _N_BANDS, 3, _H, _W)
+    assert resp.embedding == pytest.approx([1.0] * _DIM)
     assert resp.dim == _DIM
-    assert len(resp.embedding) == _DIM
-    assert resp.n_time == _N_TIME
-
-
-def test_predict_dim_matches_hidden_size(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    hidden_size = 16
-    mock = _make_transformers_mod(hidden_size=hidden_size)
-    _wire(loaded_backend, mock)
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        resp = loaded_backend.predict(_make_request())
-
-    assert resp.dim == hidden_size
-    assert len(resp.embedding) == hidden_size
-
-
-def test_predict_n_time_passthrough(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    mock = _make_transformers_mod()
-    _wire(loaded_backend, mock)
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        resp = loaded_backend.predict(_make_request(n_time=3))
-
     assert resp.n_time == 3
 
 
-# ---------------------------------------------------------------------------
-# predict() — pooling
-# ---------------------------------------------------------------------------
+def test_predict_cls_pooling_takes_first_token(tmp_path: Path) -> None:
+    backend, _, _ = _load(tmp_path)
+    hidden = np.zeros((1, 5, _DIM), dtype=np.float32)
+    hidden[0, 0, :] = 2.0
+    _with_model(backend, hidden)
+
+    resp = _predict(backend, _request(pooling="cls"))
+
+    assert resp.embedding == pytest.approx([2.0] * _DIM)
 
 
-def test_predict_mean_pooling_averages_all_tokens(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    """All tokens are equal (all-ones), so mean == first token == any token."""
-    n_tokens, hidden_size = 10, 4
-    mock = _make_transformers_mod(n_tokens=n_tokens, hidden_size=hidden_size)
-    _wire(loaded_backend, mock)
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        resp = loaded_backend.predict(_make_request(pooling="mean"))
+@pytest.mark.parametrize(("normalize", "expected"), [(True, 2.0), (False, 0.7)])
+def test_predict_normalization(
+    tmp_path: Path, normalize: bool, expected: float
+) -> None:
+    backend, _, _ = _load(tmp_path)  # mean 0.5, std 0.1
+    model = _with_model(backend, np.ones((1, 5, _DIM), dtype=np.float32))
 
-    # All tokens are 1.0, so mean = 1.0 in every dim
-    assert resp.embedding == pytest.approx([1.0] * hidden_size)
+    _predict(backend, _request(0.7, normalize=normalize))
 
-
-def test_predict_cls_pooling_takes_first_token(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    """CLS pooling should take index-0 token, which is distinct from later ones."""
-    n_tokens, hidden_size = 5, 4
-    # Build a model whose first token is all-2s, rest are all-0s
-    hidden_data = np.zeros((1, n_tokens, hidden_size), dtype=np.float32)
-    hidden_data[0, 0, :] = 2.0
-    model_output = MagicMock()
-    model_output.last_hidden_state = FakeTensor(hidden_data)
-    mock = _make_transformers_mod(n_tokens=n_tokens, hidden_size=hidden_size)
-    mock.AutoModel.from_pretrained.return_value.return_value = model_output
-    loaded_backend._model = mock.AutoModel.from_pretrained.return_value
-
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        resp = loaded_backend.predict(_make_request(pooling="cls"))
-
-    assert resp.embedding == pytest.approx([2.0] * hidden_size)
+    (pixels,), _ = model.forward_features.call_args
+    assert pixels._data.mean() == pytest.approx(expected, abs=1e-4)
 
 
-# ---------------------------------------------------------------------------
-# predict() — normalization
-# ---------------------------------------------------------------------------
+def test_normalize_with_other_band_count_is_rejected(tmp_path: Path) -> None:
+    backend, _, _ = _load(tmp_path)
+
+    with pytest.raises(ValueError, match="needs 6 bands"):
+        backend.validate_request(_request(n_bands=3, normalize=True))
+    backend.validate_request(_request(n_bands=3, normalize=False))
 
 
-def test_predict_normalize_true_applies_zscore(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    """When normalize=True the pixels should be z-scored per band."""
-    means = [0.5] * _N_BANDS
-    stds = [0.1] * _N_BANDS
-    mock = _make_transformers_mod(image_mean=means, image_std=stds)
-    model, processor = _wire(loaded_backend, mock)
+def test_batch_predict_runs_independently(tmp_path: Path) -> None:
+    backend, _, _ = _load(tmp_path)
+    model = _with_model(backend, np.ones((1, 5, _DIM), dtype=np.float32))
 
-    # Capture the pixel_values passed to the model
-    captured: list[object] = []
-
-    def _capture(**kwargs):  # type: ignore[no-untyped-def]
-        captured.append(kwargs["pixel_values"])
-        return model.return_value
-
-    model.side_effect = _capture
-
-    pixels_val = 0.7  # constant across all bands
-    req = SatelliteRequest(
-        model_name="prithvi",
-        pixels_b64=_const_pixels(pixels_val),
-        n_time=_N_TIME,
-        n_bands=_N_BANDS,
-        height=_H,
-        width=_W,
-        band_names=_BAND_NAMES,
-        normalize=True,
-    )
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        loaded_backend.predict(req)
-
-    assert len(captured) == 1
-    passed = captured[0]
-    # Expected normalized value: (0.7 - 0.5) / 0.1 = 2.0
-    arr = np.asarray(passed._data, dtype=np.float32)  # type: ignore[union-attr]
-    assert arr.mean() == pytest.approx(2.0, abs=1e-4)
-
-
-def test_predict_normalize_false_skips_zscore(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    """When normalize=False raw pixels are passed to the model unchanged."""
-    mock = _make_transformers_mod()
-    model, processor = _wire(loaded_backend, mock)
-
-    captured: list[object] = []
-
-    def _capture(**kwargs):  # type: ignore[no-untyped-def]
-        captured.append(kwargs["pixel_values"])
-        return model.return_value
-
-    model.side_effect = _capture
-
-    pixels_val = 0.7
-    req = _make_request(normalize=False)
-    req = SatelliteRequest(
-        model_name="prithvi",
-        pixels_b64=_const_pixels(pixels_val),
-        n_time=_N_TIME,
-        n_bands=_N_BANDS,
-        height=_H,
-        width=_W,
-        band_names=_BAND_NAMES,
-        normalize=False,
-    )
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        loaded_backend.predict(req)
-
-    arr = np.asarray(captured[0]._data, dtype=np.float32)  # type: ignore[union-attr]
-    assert arr.mean() == pytest.approx(pixels_val, abs=1e-4)
-
-
-def test_normalize_skipped_on_band_count_mismatch(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    """If processor stats have different band count, pixels pass through unchanged."""
-    # Processor has stats for 3 bands, request has 6 bands
-    mock = _make_transformers_mod(image_mean=[0.5, 0.5, 0.5], image_std=[0.1, 0.1, 0.1])
-    _, processor = _wire(loaded_backend, mock)
-
-    pixels = np.full((_N_TIME, _N_BANDS, _H, _W), 0.7, dtype=np.float32)
-    result = loaded_backend._normalize(pixels)
-
-    # Should be unchanged since band counts don't match
-    np.testing.assert_array_almost_equal(result, pixels)
-
-
-def test_normalize_graceful_on_missing_processor_stats() -> None:
-    """_normalize returns pixels unchanged if processor lacks image_mean/std."""
-    from sheaf.backends.prithvi import PrithviBackend
-
-    backend = PrithviBackend()
-    backend._processor = MagicMock(spec=[])  # no image_mean / image_std attrs
-    pixels = np.ones((_N_TIME, _N_BANDS, _H, _W), dtype=np.float32)
-    result = backend._normalize(pixels)
-    np.testing.assert_array_equal(result, pixels)
-
-
-# ---------------------------------------------------------------------------
-# batch_predict()
-# ---------------------------------------------------------------------------
-
-
-def test_batch_predict_runs_independently(loaded_backend) -> None:  # type: ignore[no-untyped-def]
-    mock = _make_transformers_mod()
-    model, _ = _wire(loaded_backend, mock)
-
-    reqs = [_make_request(), _make_request()]
-    with patch.dict(sys.modules, {"torch": _torch_mod}):
-        responses = loaded_backend.batch_predict(reqs)
+    with patch.dict(sys.modules, {"torch": _torch_mod()}):
+        responses = backend.batch_predict([_request(), _request()])
 
     assert len(responses) == 2
-    assert all(isinstance(r, SatelliteResponse) for r in responses)
-    assert model.call_count == 2
+    assert model.forward_features.call_count == 2
