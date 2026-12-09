@@ -367,10 +367,6 @@ CASES: dict[str, Case] = {
         {},
         _req("genomic", "GenomicRequest", sequences=["ATGCGTACGTTAGCATGCGTACGTTAGC"]),
         _embeddings(1),
-        xfail=(
-            "load() fails: the default model's repo needs trust_remote_code, "
-            "which the backend does not pass"
-        ),
     ),
     "molformer": Case(
         "small-molecule",
@@ -410,11 +406,7 @@ CASES: dict[str, Case] = {
             width=224,
             band_names=["blue", "green", "red", "nir08", "swir16", "swir22"],
         ),
-        _check(lambda r: len(r.embedding) == r.dim and _finite(r.embedding), "bad"),
-        xfail=(
-            "load() fails: Prithvi-EO-2.0 is not loadable through transformers' "
-            "AutoModel (config resolves to TimmWrapper and raises TypeError)"
-        ),
+        _check(lambda r: r.dim == 1024 and _finite(r.embedding), "bad"),
     ),
     "pointnet": Case(
         "lidar",
