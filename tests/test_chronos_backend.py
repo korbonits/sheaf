@@ -54,13 +54,20 @@ class _Chronos3Pipeline:
     def predict_quantiles(
         self, inputs: list[Any], **kwargs: Any
     ) -> tuple[list[_FakeTensor], list[_FakeTensor]]:
-        self.calls.append(kwargs)
+        self.calls.append({"inputs": inputs, **kwargs})
         horizon = 1 if kwargs.get("aggregation") else kwargs["prediction_length"]
         levels = kwargs["quantile_levels"]
-        # quantile value == its level, so column selection is checkable
-        q = np.tile(np.asarray(levels, dtype=np.float32), (1, horizon, 1))
-        m = np.full((1, horizon), 0.5, dtype=np.float32)
-        return [_FakeTensor(q) for _ in inputs], [_FakeTensor(m) for _ in inputs]
+        qs, ms = [], []
+        for item in inputs:
+            rows = np.atleast_2d(item["target"]).shape[0]
+            # quantile value == its level, so column selection is checkable;
+            # variate v is offset by v so row selection is too
+            q = np.tile(np.asarray(levels, dtype=np.float32), (rows, horizon, 1))
+            m = np.full((rows, horizon), 0.5, dtype=np.float32)
+            offset = np.arange(rows, dtype=np.float32)
+            qs.append(_FakeTensor(q + offset[:, None, None]))
+            ms.append(_FakeTensor(m + offset[:, None]))
+        return qs, ms
 
     def predict_df(self, df: Any, **kwargs: Any) -> Any:
         import pandas as pd
@@ -203,6 +210,110 @@ def test_aggregation_is_grouped_and_returns_one_value() -> None:
     assert len(plain.mean) == 3
     assert peak.mean == [0.5]
     assert total.mean == [0.5]
+
+
+_PROMO = {
+    "past_covariates": {"promo": [0.0, 1.0, 0.0, 1.0]},
+    "future_covariates": {"promo": [1.0, 0.0, 0.0]},
+}
+
+
+def test_covariates_and_all_variates_reach_the_pipeline() -> None:
+    backend, pipeline = _loaded_backend()
+
+    resp = backend.predict(
+        TimeSeriesRequest(
+            model_name="m",
+            history=[[1.0, 10.0], [2.0, 20.0], [3.0, 30.0], [4.0, 40.0]],
+            target_index=1,
+            horizon=3,
+            frequency=Frequency.HOURLY,
+            past_covariates={"promo": [0.0, 1.0, 0.0, 1.0], "temp": [5.0] * 4},
+            future_covariates={"promo": [1.0, 0.0, 0.0]},
+        )
+    )
+
+    (item,) = pipeline.calls[0]["inputs"]
+    assert item["target"].tolist() == [[1.0, 2.0, 3.0, 4.0], [10.0, 20.0, 30.0, 40.0]]
+    assert set(item["past_covariates"]) == {"promo", "temp"}
+    assert item["future_covariates"]["promo"].tolist() == [1.0, 0.0, 0.0]
+    assert resp.mean == [1.5, 1.5, 1.5]  # variate 1's row
+
+
+def test_batch_is_split_by_covariate_names_and_variate_count() -> None:
+    backend, pipeline = _loaded_backend()
+
+    out = backend.batch_predict(
+        [
+            _req(),
+            _req(**_PROMO),
+            _req(),
+            _req(past_covariates={"promo": [0.0, 1.0, 0.0, 1.0]}),
+        ]
+    )
+
+    # Chronos refuses a call whose inputs differ in covariate names
+    assert [len(c["inputs"]) for c in pipeline.calls] == [2, 1, 1]
+    assert "past_covariates" not in pipeline.calls[0]["inputs"][0]
+    assert all(r.mean == [0.5, 0.5, 0.5] for r in out)
+
+
+def test_statements_with_covariates_send_a_future_frame() -> None:
+    pytest.importorskip("pandas")
+    backend, pipeline = _loaded_backend()
+
+    backend.predict(_req(statements=[_SHIFT], **_PROMO))
+
+    call = pipeline.calls[0]
+    assert call["df"]["promo"].tolist() == [0.0, 1.0, 0.0, 1.0]
+    future = call["future_df"]
+    assert future["promo"].tolist() == [1.0, 0.0, 0.0]
+    # the future frame starts on the step after the history ends
+    step = call["df"]["timestamp"].diff().iloc[-1]
+    assert future["timestamp"].iloc[0] == call["df"]["timestamp"].iloc[-1] + step
+
+
+def test_statements_reject_multivariate_history() -> None:
+    backend, _ = _loaded_backend()
+
+    with pytest.raises(ValueError, match="univariate"):
+        backend.validate_request(
+            TimeSeriesRequest(
+                model_name="m",
+                history=[[1.0, 2.0], [3.0, 4.0]],
+                horizon=3,
+                frequency=Frequency.HOURLY,
+                statements=[_SHIFT],
+            )
+        )
+
+
+def test_non_chronos23_rejects_covariates() -> None:
+    backend, _ = _loaded_backend()
+    backend._kind = "bolt"
+
+    with pytest.raises(ValueError, match="Covariates are only supported"):
+        backend.validate_request(_req(**_PROMO))
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"past_covariates": {"promo": [1.0]}}, "one per history step"),
+        ({"future_covariates": {"promo": [1.0, 0.0, 0.0]}}, "needs its past values"),
+        (
+            {
+                "past_covariates": {"promo": [0.0] * 4},
+                "future_covariates": {"promo": [1.0]},
+            },
+            "expected `horizon` = 3",
+        ),
+        ({"past_covariates": {}}, "at least 1"),
+    ],
+)
+def test_covariate_validation(kwargs: dict[str, Any], match: str) -> None:
+    with pytest.raises(ValidationError, match=match):
+        _req(**kwargs)
 
 
 _SHIFT = {

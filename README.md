@@ -196,6 +196,8 @@ Biohub release announcement: <https://github.com/Biohub/esm> · preprint: <https
 
 ## Supported model types
 
+Most backends are loaded and run against real weights every night from a fresh install; the [model catalogue](docs/models/index.md#catalogue) says which ones are and which have no automated check.
+
 | Type | Status | Backends |
 |---|---|---|
 | Time series | ✅ v0.1 | Chronos-3, Chronos-2, Chronos-Bolt, TimesFM, Moirai |

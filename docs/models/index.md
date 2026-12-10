@@ -6,35 +6,42 @@ only what you need.
 
 ## Catalogue
 
-| Domain | Model | Backend (`backend=`) | Extras flag |
-|---|---|---|---|
-| **Time series** | Chronos-3 / Chronos-2 / Chronos-Bolt | `chronos2` | `time-series` |
-| | TimesFM 2.5 / 3.0 | `timesfm` | `time-series` |
-| | Moirai | `moirai` | `moirai` |
-| **Tabular** | TabPFN v2 | `tabpfn` | `tabular` |
-| **Audio (ASR)** | Whisper | `whisper` | `audio` |
-| | faster-whisper | `faster-whisper` | `audio` |
-| **Audio generation** | MusicGen | `musicgen` | `audio-generation` |
-| **Text-to-speech** | Bark | `bark` | `tts` |
-| | Kokoro | `kokoro` | `kokoro` |
-| **Vision (embedding)** | OpenCLIP | `openclip` | `vision` |
-| | DINOv2 | `dinov2` | `vision` |
-| **Vision (segmentation)** | SAM2 | `sam2` | `vision` |
-| **Vision (depth)** | Depth Anything v2 | `depth-anything` | `vision` |
-| **Vision (detection)** | DETR / RT-DETR | `detr` | `vision` |
-| **Vision (pose)** | ViTPose | `vitpose` | `pose` |
-| **Vision (optical flow)** | RAFT | `raft` | `optical-flow` |
-| **Vision (video)** | VideoMAE / TimeSformer | `videomae` | `video` |
-| **Image diffusion** | FLUX (schnell / dev) | `flux` | `diffusion` |
-| **Multimodal generation** | SDXL img2img / inpaint | `sdxl` | `multimodal-generation` |
-| **Cross-modal embedding** | ImageBind | `imagebind` | `multimodal` (+ git install) |
-| **Molecular (protein)** | ESM-3 | `esm3` | `molecular` (Python 3.12+) |
-| **Genomics** | Nucleotide Transformer | `nucleotide-transformer` | `genomics` |
-| **Small molecule** | MolFormer | `molformer` | `small-molecule` |
-| **Materials** | MACE-MP-0 | `mace` | `materials` |
-| **Weather** | GraphCast | `graphcast` | `weather` |
-| **Earth observation** | Prithvi-EO | `prithvi` | `earth-observation` |
-| **LiDAR / 3D** | PointNet | `pointnet` | `lidar` |
+| Domain | Model | Backend (`backend=`) | Extras flag | Live check |
+|---|---|---|---|---|
+| **Time series** | Chronos-3 / Chronos-2 / Chronos-Bolt | `chronos2` | `time-series` | nightly |
+| | TimesFM 2.5 / 3.0 | `timesfm` | `time-series` | nightly (2.5 only) |
+| | Moirai | `moirai` | `moirai` | nightly |
+| **Tabular** | TabPFN v2 | `tabpfn` | `tabular` | none (needs a token) |
+| **Audio (ASR)** | Whisper | `whisper` | `audio` | nightly |
+| | faster-whisper | `faster-whisper` | `audio` | nightly |
+| **Audio generation** | MusicGen | `musicgen` | `audio-generation` | nightly |
+| **Text-to-speech** | Bark | `bark` | `tts` | nightly |
+| | Kokoro | `kokoro` | `kokoro` | nightly |
+| **Vision (embedding)** | OpenCLIP | `openclip` | `vision` | nightly |
+| | DINOv2 | `dinov2` | `vision` | nightly |
+| **Vision (segmentation)** | SAM2 | `sam2` | `vision` | nightly |
+| **Vision (depth)** | Depth Anything v2 | `depth-anything` | `vision` | nightly |
+| **Vision (detection)** | DETR / RT-DETR | `detr` | `vision` | nightly |
+| **Vision (pose)** | ViTPose | `vitpose` | `pose` | nightly |
+| **Vision (optical flow)** | RAFT | `raft` | `optical-flow` | nightly |
+| **Vision (video)** | VideoMAE / TimeSformer | `videomae` | `video` | nightly |
+| **Image diffusion** | FLUX (schnell / dev) | `flux` | `diffusion` | none (GPU, gated weights) |
+| **Multimodal generation** | SDXL img2img / inpaint | `sdxl` | `multimodal-generation` | none (GPU) |
+| **Cross-modal embedding** | ImageBind | `imagebind` | `multimodal` (+ git install) | none (git-only install) |
+| **Molecular (protein)** | ESM-3 | `esm3` | `molecular` (Python 3.12+) | none (gated weights) |
+| **Genomics** | Nucleotide Transformer | `nucleotide-transformer` | `genomics` | nightly |
+| **Small molecule** | MolFormer | `molformer` | `small-molecule` | nightly |
+| **Materials** | MACE-MP-0 | `mace` | `materials` | nightly |
+| **Weather** | GraphCast | `graphcast` | `weather` | none (user-supplied checkpoint) |
+| **Earth observation** | Prithvi-EO | `prithvi` | `earth-observation` | nightly |
+| **LiDAR / 3D** | PointNet | `pointnet` | `lidar` | nightly |
+
+**Live check.** The unit tests mock every model, so they cannot tell when an
+upstream release breaks a backend. *nightly* means a CI job installs the extra
+from PyPI into a fresh environment every night, loads the smallest real
+checkpoint and runs one request (`smoke/cases.py`); a failure opens an issue.
+*none* means no automated run loads that model — it worked when it was added,
+and nothing has checked since. The Biohub ESMC and ESMFold2 backends are also *none*: they need a GPU.
 
 ## Chronos-3
 
@@ -89,6 +96,31 @@ cloud credentials or per-request spend inside the deployment. A statement
 Chronos-3 would reject (unknown `type`, reversed episode, floor above
 ceiling) or a horizon over 1024 steps gets a 422. The first steered request
 downloads the Qwen3-Embedding-0.6B text encoder (1.2 GB).
+
+## Covariates and multivariate history
+
+Chronos-2, Chronos-3 and Moirai read more than the target series:
+
+```python
+TimeSeriesRequest(
+    model_name="c3", history=sales, horizon=24, frequency=Frequency.HOURLY,
+    # observed alongside the target: one value per history step
+    past_covariates={"promo": promo_past, "temperature": temp_past},
+    # known in advance: one value per forecast step; its past goes above
+    future_covariates={"promo": promo_planned},
+)
+```
+
+A multivariate `history` (`[[v0, v1], ...]`, one row per step) is forecast
+jointly by these three backends and the response holds the `target_index`
+variate. Chronos-Bolt, Chronos-T5 and TimesFM are univariate: they read only
+the target variate, and answer a request with covariates with a 422.
+Covariates are numeric. Requests in one batch window are grouped by covariate
+names, so they never see each other's covariates.
+
+How much a covariate helps depends on the model. On a series lifted by a
+known on/off flag, Chronos-3 (tiny) and Chronos-2 follow the future flag
+closely; Moirai (small and base) accepts it but its forecast barely moves.
 
 ## TimesFM
 

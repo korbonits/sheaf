@@ -110,6 +110,13 @@ class TimesFMBackend(ModelBackend):
                 "`aggregation` and `statements` are only supported by "
                 "Chronos-3, not TimesFM."
             )
+        if request.has_covariates:
+            # timesfm's covariate support is a ridge regression fitted outside
+            # the model (needs jax), not model conditioning.
+            raise ValueError(
+                "Covariates are not supported by the TimesFM backend; use "
+                "Chronos-2, Chronos-3 or Moirai."
+            )
         if request.horizon > self._horizon_len:
             raise ValueError(
                 f"Requested horizon {request.horizon} exceeds model's "

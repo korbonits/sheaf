@@ -99,6 +99,14 @@ class TimeSeriesRequest(BaseRequest):
     Univariate:   history=[1.0, 2.0, 3.0, ...]
     Multivariate: history=[[1.0, 10.0], [2.0, 11.0], ...]  (shape: [time, variates])
                   target_index selects which variate to forecast (default 0).
+                  Chronos-2/3 and Moirai read every variate; the other
+                  backends only read the target variate.
+
+    Covariates (Chronos-2/3 and Moirai; other backends reject them):
+        past_covariates={"price": [...], "promo": [...]}   one value per history step
+        future_covariates={"promo": [...]}                  one value per forecast step
+    A covariate that is known in advance appears in both: its past in
+    ``past_covariates``, its future in ``future_covariates``.
     """
 
     model_type: Literal[ModelType.TIME_SERIES] = ModelType.TIME_SERIES
@@ -112,6 +120,23 @@ class TimeSeriesRequest(BaseRequest):
         default=0,
         ge=0,
         description="Variate index to forecast — only used for multivariate history",
+    )
+
+    past_covariates: dict[str, list[float]] | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "Series observed alongside the target, by name. Each has one value "
+            "per history step."
+        ),
+    )
+    future_covariates: dict[str, list[float]] | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "Values known in advance for the forecast window, by name. Each has "
+            "`horizon` values and must also be in `past_covariates`."
+        ),
     )
 
     horizon: Annotated[int, Field(gt=0)]
@@ -165,6 +190,39 @@ class TimeSeriesRequest(BaseRequest):
             raise ValueError("`statements` cannot be combined with `aggregation`.")
         return self
 
+    def check_covariates(self) -> None:
+        """Raise ValueError unless the covariates line up with history and horizon.
+
+        Also called by backends, because with ``feature_ref`` the history is
+        only known after Feast resolution.
+        """
+        past = self.past_covariates or {}
+        future = self.future_covariates or {}
+        for name, values in future.items():
+            if name not in past:
+                raise ValueError(
+                    f"`future_covariates['{name}']` needs its past values in "
+                    "`past_covariates`."
+                )
+            if len(values) != self.horizon:
+                raise ValueError(
+                    f"`future_covariates['{name}']` has {len(values)} values; "
+                    f"expected `horizon` = {self.horizon}."
+                )
+        if self.history is None:
+            return
+        for name, values in past.items():
+            if len(values) != len(self.history):
+                raise ValueError(
+                    f"`past_covariates['{name}']` has {len(values)} values; "
+                    f"expected one per history step ({len(self.history)})."
+                )
+
+    @model_validator(mode="after")
+    def validate_covariates(self) -> "TimeSeriesRequest":
+        self.check_covariates()
+        return self
+
     @model_validator(mode="after")
     def validate_input_source(self) -> "TimeSeriesRequest":
         if self.history is None and self.feature_ref is None:
@@ -195,6 +253,10 @@ class TimeSeriesRequest(BaseRequest):
         if not self.history:
             return 1
         return len(self.history[0]) if isinstance(self.history[0], list) else 1
+
+    @property
+    def has_covariates(self) -> bool:
+        return bool(self.past_covariates or self.future_covariates)
 
     @property
     def target_history(self) -> list[float]:

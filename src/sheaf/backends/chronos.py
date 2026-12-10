@@ -10,6 +10,8 @@ Supports four model families with different inference patterns:
   Models: amazon/chronos-3-{tiny,mini,small,base,large}
 - Chronos2Pipeline: predict_quantiles at arbitrary levels
   Models: amazon/chronos-2
+  Chronos-2 and Chronos-3 also read covariates and every variate of a
+  multivariate history; Bolt and T5 are univariate and reject covariates.
 - ChronosPipeline: returns samples [batch, num_samples, horizon]
   Models: amazon/chronos-t5-{tiny,mini,small,base,large}
 """
@@ -134,6 +136,13 @@ class Chronos2Backend(ModelBackend):
     def validate_request(self, request: BaseRequest) -> None:
         if not isinstance(request, TimeSeriesRequest):
             return
+        if request.has_covariates:
+            if self._kind not in ("chronos2", "chronos3"):
+                raise ValueError(
+                    "Covariates are only supported by Chronos-2 and Chronos-3 "
+                    f"models, not {self._model_id}."
+                )
+            request.check_covariates()
         if request.aggregation is None and request.statements is None:
             return
         if self._kind != "chronos3":
@@ -143,6 +152,8 @@ class Chronos2Backend(ModelBackend):
             )
         if request.statements is None:
             return
+        if request.n_variates > 1:
+            raise ValueError("`statements` need a univariate `history`.")
         if self._pipeline.model.text_config is None:
             raise ValueError(f"{self._model_id} was not trained with text.")
         # A longer forecast unrolls, and the unrolled steps would not read the
@@ -180,11 +191,19 @@ class Chronos2Backend(ModelBackend):
         for r in requests:
             self.validate_request(r)
 
-        # Each pipeline call takes one horizon / aggregation / frequency, so a
-        # mixed Ray Serve batch is split into homogeneous groups.
+        # Each pipeline call takes one horizon / aggregation / frequency, and
+        # Chronos-2/3 want every input of a call to have the same number of
+        # variates and the same covariate names, so a mixed Ray Serve batch is
+        # split into homogeneous groups.
         groups: dict[tuple[Any, ...], list[int]] = defaultdict(list)
         for i, r in enumerate(requests):
             key: tuple[Any, ...] = (r.horizon,)
+            if self._kind in ("chronos2", "chronos3"):
+                key += (
+                    r.n_variates,
+                    tuple(sorted(r.past_covariates or ())),
+                    tuple(sorted(r.future_covariates or ())),
+                )
             if r.statements is not None:
                 key += ("statements", r.frequency)
             elif r.aggregation is not None:
@@ -239,11 +258,7 @@ class Chronos2Backend(ModelBackend):
     def _run_quantile(
         self, requests: list[TimeSeriesRequest]
     ) -> list[TimeSeriesResponse]:
-        import torch  # ty: ignore[unresolved-import]
-
-        contexts = [
-            torch.tensor(r.target_history, dtype=torch.float32) for r in requests
-        ]
+        contexts = [self._context(r) for r in requests]
         first = requests[0]
         levels = sorted({q for r in requests for q in r.quantile_levels})
         kwargs: dict[str, Any] = {}
@@ -264,11 +279,34 @@ class Chronos2Backend(ModelBackend):
             self._build_quantile_response(
                 req,
                 levels,
-                quantiles[i][0].float().cpu().numpy(),
-                medians[i][0].float().cpu().numpy(),
+                quantiles[i][self._row(req)].float().cpu().numpy(),
+                medians[i][self._row(req)].float().cpu().numpy(),
             )
             for i, req in enumerate(requests)
         ]
+
+    @staticmethod
+    def _row(request: TimeSeriesRequest) -> int:
+        """Row of a pipeline output that holds the requested variate."""
+        return request.target_index if request.n_variates > 1 else 0
+
+    @staticmethod
+    def _context(request: TimeSeriesRequest) -> Any:
+        """One Chronos-2/3 input, in the dict form."""
+        # history is [time, variates]; Chronos wants [variates, time]
+        target = np.asarray(request.history, dtype=np.float32).T
+        item: dict[str, Any] = {"target": target}
+        if request.past_covariates:
+            item["past_covariates"] = {
+                name: np.asarray(values, dtype=np.float32)
+                for name, values in request.past_covariates.items()
+            }
+        if request.future_covariates:
+            item["future_covariates"] = {
+                name: np.asarray(values, dtype=np.float32)
+                for name, values in request.future_covariates.items()
+            }
+        return item
 
     def _run_statements(
         self, requests: list[TimeSeriesRequest]
@@ -282,25 +320,52 @@ class Chronos2Backend(ModelBackend):
         first = requests[0]
         freq = _PANDAS_FREQ[first.frequency]
         frames = []
+        future_frames = []
         items = {}
         for i, r in enumerate(requests):
             history = r.target_history
-            timestamps = pd.date_range("2000-01-01", periods=len(history), freq=freq)
+            # one extra period per forecast step, for known-future covariates
+            grid = pd.date_range(
+                "2000-01-01", periods=len(history) + first.horizon, freq=freq
+            )
+            timestamps = grid[: len(history)]
             frames.append(
                 pd.DataFrame(
-                    {"item_id": str(i), "timestamp": timestamps, "target": history}
+                    {
+                        "item_id": str(i),
+                        "timestamp": timestamps,
+                        "target": history,
+                        **(r.past_covariates or {}),
+                    }
                 )
             )
+            if r.future_covariates:
+                future_frames.append(
+                    pd.DataFrame(
+                        {
+                            "item_id": str(i),
+                            "timestamp": grid[len(history) :],
+                            **r.future_covariates,
+                        }
+                    )
+                )
             items[str(i)] = ItemTranslation(
                 cutoff=timestamps[-1],
                 statements=self._to_upstream(cast("Any", r.statements)),
             )
         df = pd.concat(frames, ignore_index=True)
-        df["target"] = df["target"].astype("float32")
+        values = df.columns.drop(["item_id", "timestamp"])
+        df[values] = df[values].astype("float32")
+        future_df = None
+        if future_frames:
+            future_df = pd.concat(future_frames, ignore_index=True)
+            values = future_df.columns.drop(["item_id", "timestamp"])
+            future_df[values] = future_df[values].astype("float32")
 
         levels = sorted({q for r in requests for q in r.quantile_levels})
         pred = self._pipeline.predict_df(
             df,
+            future_df=future_df,
             prediction_length=first.horizon,
             quantile_levels=levels,
             text=ForecastTexts(
