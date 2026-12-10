@@ -8,7 +8,7 @@ Each model type gets a typed request/response contract (Pydantic). Batching, cac
 
 PyPI: `pip install sheaf-serve`
 
-## Current state: v0.15.1 shipped (Prithvi and Nucleotide Transformer loadable again; nightly live smoke of every CPU-sized backend; Chronos-3 steering takes translated `statements`, no LLM call in Sheaf; TimesFM backend on timesfm >= 3.0; Chronos-3 — quantiles, aggregate forecasts; `ModelBackend.validate_request()` → 422 before batching; opt-in inference optimization kits via `ModelSpec.model_opt` — ESM C `off`/`exact` and ESMFold2 `off`/`exact`/`fast`, validated on H100; `biohub/ESMFold2-Fast` served on the kit path)
+## Current state: v0.16.0 shipped (time-series covariates + joint multivariate forecasts on Chronos-2/3 and Moirai; Prithvi and Nucleotide Transformer loadable again; nightly live smoke of every CPU-sized backend; Chronos-3 steering takes translated `statements`, no LLM call in Sheaf; TimesFM backend on timesfm >= 3.0; Chronos-3 — quantiles, aggregate forecasts; `ModelBackend.validate_request()` → 422 before batching; opt-in inference optimization kits via `ModelSpec.model_opt` — ESM C `off`/`exact` and ESMFold2 `off`/`exact`/`fast`, validated on H100; `biohub/ESMFold2-Fast` served on the kit path)
 
 Per-version ship notes live in git history and release tags. This doc tracks what exists *now* and the non-obvious design choices behind it. For feature-level changelog, see `git log`.
 
