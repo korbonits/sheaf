@@ -360,6 +360,7 @@ Anthropic's [biomolecular inference optimization kits](https://github.com/anthro
 - [x] 0.14.1: TimesFM backend ported to `timesfm>=3.0` (TimesFM 2.5 default, TimesFM 3.0 supported). Fixes `load()` failing on a plain pip install; breaking: the `backend=` argument and the 1.0 checkpoints are gone.
 - [x] 0.15.0: Chronos-3 steering takes already-translated `TimeSeriesRequest.statements` instead of free text, so there is no LLM call inside a deployment. Breaking: `text`, `history_end`, `translator_model_id` and the `[chronos-text]` extra from 0.14.0 are removed.
 - [x] 0.15.1: Prithvi and Nucleotide Transformer load again (both failed at `load()` on a fresh install; Nucleotide Transformer now defaults to `nucleotide-transformer-500m-human-ref`, v2 checkpoints need `trust_remote_code=True` and `transformers<5`). `[pose]`, `[video]` and `[earth-observation]` extras install everything their backends import. Nightly live smoke loads and runs every CPU-sized backend from a fresh install.
+- [x] 0.16.0: `TimeSeriesRequest.past_covariates` / `future_covariates`, read by Chronos-2, Chronos-3 and Moirai (other time-series backends answer 422). Changed: Chronos-2/3 now forecast a multivariate `history` jointly instead of reading only the target variate; `statements` with a multivariate history is a 422.
 
 ---
 
