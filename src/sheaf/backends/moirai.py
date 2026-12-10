@@ -104,6 +104,8 @@ class MoiraiBackend(ModelBackend):
                 "`aggregation` and `statements` are only supported by "
                 "Chronos-3, not Moirai."
             )
+        if isinstance(request, TimeSeriesRequest) and request.has_covariates:
+            request.check_covariates()
 
     def _run(self, requests: list[TimeSeriesRequest]) -> list[TimeSeriesResponse]:
         import pandas as pd  # ty: ignore[unresolved-import]
@@ -120,17 +122,20 @@ class MoiraiBackend(ModelBackend):
         for req in requests:
             self.validate_request(req)
 
-        # Group by (horizon, n_variates) so each group shares one predictor.
-        # Ray Serve may batch requests with different horizons together.
-        groups: dict[tuple[int, int], list[tuple[int, TimeSeriesRequest]]] = (
+        # Group by (horizon, n_variates, n known-future covariates, n past-only
+        # covariates) so each group shares one predictor: Ray Serve may batch
+        # requests that differ in any of them.
+        groups: dict[tuple[int, int, int, int], list[tuple[int, TimeSeriesRequest]]] = (
             defaultdict(list)
         )
         for idx, req in enumerate(requests):
-            groups[(req.horizon, req.n_variates)].append((idx, req))
+            n_future = len(req.future_covariates or ())
+            n_past = len(req.past_covariates or ()) - n_future
+            groups[(req.horizon, req.n_variates, n_future, n_past)].append((idx, req))
 
         responses: list[TimeSeriesResponse | None] = [None] * len(requests)
 
-        for (horizon, n_variates), group in groups.items():
+        for (horizon, n_variates, n_future, n_past), group in groups.items():
             freq = _FREQ_MAP.get(group[0][1].frequency, "h")
 
             predictor = MoiraiForecast(
@@ -138,8 +143,8 @@ class MoiraiBackend(ModelBackend):
                 prediction_length=horizon,
                 context_length=self._context_length,
                 target_dim=n_variates,
-                feat_dynamic_real_dim=0,
-                past_feat_dynamic_real_dim=0,
+                feat_dynamic_real_dim=n_future,
+                past_feat_dynamic_real_dim=n_past,
                 patch_size=self._patch_size,
                 num_samples=self._num_samples,
             ).create_predictor(batch_size=len(group))
@@ -148,6 +153,7 @@ class MoiraiBackend(ModelBackend):
                 {
                     "target": self._build_target(req, n_variates),
                     "start": pd.Period(pd.Timestamp("2020-01-01"), freq=freq),
+                    **self._build_covariates(req),
                 }
                 for _, req in group
             ]
@@ -173,6 +179,28 @@ class MoiraiBackend(ModelBackend):
         arr = np.array(req.history, dtype=np.float32)  # [time, variates]
         arr = arr[-self._context_length :]  # trim from left
         return arr.T  # [variates, time]
+
+    def _build_covariates(self, req: TimeSeriesRequest) -> dict[str, np.ndarray]:
+        """GluonTS covariate fields, trimmed like the target.
+
+        feat_dynamic_real:      [n, context + horizon] — known into the future
+        past_feat_dynamic_real: [n, context]           — observed only
+        """
+        past = req.past_covariates or {}
+        future = req.future_covariates or {}
+        fields: dict[str, np.ndarray] = {}
+        if future:
+            fields["feat_dynamic_real"] = np.array(
+                [past[name][-self._context_length :] + future[name] for name in future],
+                dtype=np.float32,
+            )
+        past_only = [name for name in past if name not in future]
+        if past_only:
+            fields["past_feat_dynamic_real"] = np.array(
+                [past[name][-self._context_length :] for name in past_only],
+                dtype=np.float32,
+            )
+        return fields
 
     def _build_response(
         self,

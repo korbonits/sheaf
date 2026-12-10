@@ -17,6 +17,7 @@ import base64
 import io
 import math
 import pathlib
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -180,6 +181,37 @@ def _steered(resp: Any) -> None:
     assert after > before + 20, f"statement had no effect: {before:.0f} → {after:.0f}"
 
 
+# A flag that lifts the series by 40 wherever it is 1.  It must not be
+# periodic: Chronos-2 then continues the period it sees in the history and
+# ignores the future values.
+_FLAG_PAST = [float(random.Random(i).random() < 0.25) for i in range(len(_history()))]
+_FLAG_FUTURE = [1.0 if i in (2, 3, 9, 15, 16, 21) else 0.0 for i in range(24)]
+
+
+def _ts_covariates() -> Any:
+    from sheaf.api.time_series import Frequency, OutputMode, TimeSeriesRequest
+
+    return TimeSeriesRequest(
+        model_name="smoke",
+        history=[v + 40 * f for v, f in zip(_history(), _FLAG_PAST, strict=True)],
+        past_covariates={"flag": _FLAG_PAST},
+        future_covariates={"flag": _FLAG_FUTURE},
+        horizon=24,
+        frequency=Frequency.HOURLY,
+        output_mode=OutputMode.QUANTILES,
+        quantile_levels=[0.1, 0.5, 0.9],
+    )
+
+
+def _follows_flag(resp: Any) -> None:
+    _forecast(24)(resp)
+    on = [v for v, f in zip(resp.mean, _FLAG_FUTURE, strict=True) if f]
+    off = [v for v, f in zip(resp.mean, _FLAG_FUTURE, strict=True) if not f]
+    lift = sum(on) / len(on) - sum(off) / len(off)
+    # the sine alone moves the two groups apart by a few units at most
+    assert lift > 20, f"future covariate had no effect: lift {lift:.0f}"
+
+
 CASES: dict[str, Case] = {
     # --- time series ------------------------------------------------------
     "chronos-bolt": Case(
@@ -210,6 +242,20 @@ CASES: dict[str, Case] = {
         _ts(statements=[_SHIFT]),
         _steered,
     ),
+    "chronos-3-covariates": Case(
+        "time-series",
+        "chronos2",
+        {"model_id": "amazon/chronos-3-tiny"},
+        _ts_covariates,
+        _follows_flag,
+    ),
+    "chronos-2-covariates": Case(
+        "time-series",
+        "chronos2",
+        {"model_id": "amazon/chronos-2"},
+        _ts_covariates,
+        _follows_flag,
+    ),
     "timesfm-2.5": Case(
         "time-series",
         "timesfm",
@@ -222,6 +268,15 @@ CASES: dict[str, Case] = {
         "moirai",
         {"model_id": "Salesforce/moirai-1.1-R-small", "num_samples": 20},
         _ts(),
+        _forecast(24),
+    ),
+    # Moirai accepts covariates but its forecast barely moves with them, so
+    # this only checks that the request runs.
+    "moirai-covariates": Case(
+        "moirai",
+        "moirai",
+        {"model_id": "Salesforce/moirai-1.1-R-small", "num_samples": 20},
+        _ts_covariates,
         _forecast(24),
     ),
     # --- audio ------------------------------------------------------------

@@ -111,3 +111,5 @@ def test_validate_request_rejects_long_horizon_and_chronos3_fields() -> None:
         backend.validate_request(_req(65))
     with pytest.raises(ValueError, match="Chronos-3"):
         backend.validate_request(_req(4, aggregation="max"))
+    with pytest.raises(ValueError, match="Covariates are not supported"):
+        backend.validate_request(_req(4, past_covariates={"promo": [0.0] * 4}))

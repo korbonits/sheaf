@@ -317,3 +317,37 @@ def test_predict_multivariate_target_dim_passed_to_forecast(
     forecast_cls = uni2ts_mod.MoiraiForecast
     call_kwargs = forecast_cls.call_args.kwargs
     assert call_kwargs["target_dim"] == 3
+
+
+def test_predict_covariates_become_gluonts_fields(
+    loaded_backend: MoiraiBackend,
+) -> None:
+    """Known-future covariates span context + horizon; the rest are past-only."""
+    req = TimeSeriesRequest(
+        model_name="moirai",
+        history=[1.0, 2.0, 3.0],
+        horizon=_HORIZON,
+        frequency=Frequency.HOURLY,
+        past_covariates={"promo": [0.0, 1.0, 0.0], "temp": [5.0, 6.0, 7.0]},
+        future_covariates={"promo": [1.0] * _HORIZON},
+    )
+
+    uni2ts_mod = _make_uni2ts_mod(horizon=_HORIZON)
+    gluonts_mod = _make_gluonts_mod()
+
+    with patch.dict(
+        sys.modules,
+        {
+            "pandas": _make_pandas_mod(),
+            "uni2ts.model.moirai": uni2ts_mod,
+            "gluonts.dataset.common": gluonts_mod,
+        },
+    ):
+        loaded_backend.predict(req)
+
+    kwargs = uni2ts_mod.MoiraiForecast.call_args.kwargs
+    assert kwargs["feat_dynamic_real_dim"] == 1
+    assert kwargs["past_feat_dynamic_real_dim"] == 1
+    (item,) = gluonts_mod.ListDataset.call_args.args[0]
+    assert item["feat_dynamic_real"].tolist() == [[0.0, 1.0, 0.0] + [1.0] * _HORIZON]
+    assert item["past_feat_dynamic_real"].tolist() == [[5.0, 6.0, 7.0]]
