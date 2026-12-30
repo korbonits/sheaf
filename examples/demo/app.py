@@ -50,8 +50,8 @@ from sheaf.spec import ResourceConfig
 # the dep visible and immune to future ray packaging changes.
 _image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("sheaf-serve==0.10.0")
-    .pip_install("chronos-forecasting>=1.0.0")
+    .pip_install("sheaf-serve==0.16.1")
+    .pip_install("chronos-forecasting>=3.0.0")
     .pip_install("cloudpickle>=3.0.0")
 )
 
