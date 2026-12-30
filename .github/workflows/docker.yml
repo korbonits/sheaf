@@ -29,7 +29,35 @@ on:
   workflow_dispatch:
 
 jobs:
+  # A release PR bumps the version (and the example Dockerfiles, which is what
+  # triggers this workflow) before that version exists on PyPI, so the image
+  # cannot be built until the tag push.  Skip the build then instead of
+  # failing every release PR; the tag push runs the full flow before it
+  # publishes anything.
+  released:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          build=true
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            VERSION=$(grep -E '^version' pyproject.toml | head -1 | cut -d'"' -f2)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/sheaf-serve/${VERSION}/json")
+            if [[ "$code" == "404" ]]; then
+              build=false
+              echo "::notice::sheaf-serve==${VERSION} is not on PyPI yet; skipping the image build until the tag push."
+            fi
+          fi
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: released
+    if: needs.released.outputs.build == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -42,9 +70,10 @@ jobs:
       #
       #   - tag push: strip the leading "v" from the tag (refs/tags/v0.10.0
       #               → 0.10.0).  This is the canonical release path.
-      #   - PR / dispatch: read from pyproject.toml.  Whatever's currently
-      #               on main must already be on PyPI for the build to
-      #               succeed (pip install sheaf-serve==X.Y.Z resolves).
+      #   - PR / dispatch: read from pyproject.toml.  That version must
+      #               already be on PyPI for the build to succeed (pip
+      #               install sheaf-serve==X.Y.Z resolves); the `released`
+      #               job skips PRs where it is not.
       - name: Resolve sheaf-serve version
         id: version
         run: |
@@ -62,9 +91,8 @@ jobs:
       # listed the new version, this step passed, and the docker build's
       # install then got a stale index twice.  So resolve the release the way
       # the build does (pip, no cache) and require 6 successes in a row, 10s
-      # apart, before building.  Skipped on PR / dispatch — the version we
-      # read from pyproject.toml is whatever is currently on main, already
-      # propagated.
+      # apart, before building.  Skipped on PR / dispatch — that version was
+      # published long enough ago to have propagated.
       - name: Wait for sheaf-serve on PyPI
         if: github.event_name == 'push'
         run: |
